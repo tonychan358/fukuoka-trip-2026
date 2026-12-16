@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>福岡．佐賀．長崎．由布院 自駕之旅 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1f2933; --mute:#6b7785; --line:#e3e6ea; --bg:#faf8f4; --card:#fff; --accent:#d1495b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  header { padding:28px 24px 12px; max-width:1400px; margin:auto; }
+  h1 { margin:0; font-size:1.9rem; letter-spacing:.02em; }
+  .sub { color:var(--mute); margin-top:4px; }
+  .facts { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chip { background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:.9rem; }
+  nav.tabs { display:flex; gap:10px; flex-wrap:wrap; padding:8px 24px; max-width:1400px; margin:auto; position:sticky; top:0; background:var(--bg); z-index:1000; border-bottom:1px solid var(--line); }
+  nav.tabs button { border:2px solid var(--line); background:#fff; border-radius:10px; padding:8px 16px; font-size:1rem; cursor:pointer; font-family:inherit; }
+  nav.tabs button[aria-selected="true"] { border-color:var(--accent); color:#fff; background:var(--accent); }
+  nav.tabs .tag { font-size:.75rem; margin-left:6px; opacity:.85; }
+  main { display:grid; grid-template-columns:minmax(360px, 1fr) 1.2fr; gap:20px; padding:16px 24px 40px; max-width:1400px; margin:auto; }
+  #mapWrap { position:sticky; top:70px; height:calc(100vh - 90px); }
+  #map { height:100%; border-radius:14px; border:1px solid var(--line); }
+  .plan-sum { background:#fff; border-left:5px solid var(--accent); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .plan-sum h2 { margin:0 0 6px; font-size:1.25rem; }
+  .pc { display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:.92rem; margin-top:8px; }
+  .pc ul { margin:4px 0 0; padding-left:18px; }
+  .day { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; cursor:pointer; transition:box-shadow .15s, border-color .15s; }
+  .day:hover { box-shadow:0 2px 10px rgba(0,0,0,.06); }
+  .day.active { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
+  .day .hd { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .day .num { font-weight:700; color:var(--accent); min-width:3.2em; }
+  .day .title { font-weight:700; }
+  .day .date { color:var(--mute); font-size:.9rem; }
+  .badge { font-size:.75rem; border-radius:6px; padding:1px 8px; background:#eef1f4; color:var(--mute); }
+  .badge.drive { background:var(--accent); color:#fff; }
+  .sched { display:grid; grid-template-columns:2.2em 1fr; gap:4px 8px; margin:8px 0 6px; font-size:.95rem; }
+  .slot { font-weight:700; text-align:center; border-radius:6px; height:1.6em; line-height:1.6em; }
+  .slot:empty { visibility:hidden; }
+  .s-早 { background:#fff3d6; color:#9a6b00; } .s-午 { background:#e2f0e6; color:#2f6b3f; } .s-晚 { background:#e4e6f5; color:#3b4590; }
+  .photos { display:grid; grid-template-columns:repeat(auto-fill, minmax(128px, 1fr)); gap:8px; margin:8px 0; }
+  .ph { position:relative; display:block; width:100%; padding:0; border:0; border-radius:8px; overflow:hidden; cursor:zoom-in; background:#e9ecef; aspect-ratio:4/3; font-family:inherit; }
+  .ph img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph span { position:absolute; inset:auto 0 0 0; padding:14px 8px 4px; font-size:.8rem; color:#fff; text-align:left; background:linear-gradient(transparent, rgba(0,0,0,.75)); }
+  .ph:focus-visible { outline:3px solid var(--accent); }
+  td[data-ph] { width:150px; min-width:120px; padding:6px; }
+  dialog { border:0; border-radius:12px; padding:12px; max-width:min(92vw, 760px); }
+  dialog::backdrop { background:rgba(0,0,0,.7); }
+  dialog img { display:block; max-width:100%; max-height:70vh; margin:auto; border-radius:8px; }
+  dialog p { margin:8px 0; font-size:.9rem; }
+  dialog button { font:inherit; padding:4px 16px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  #credits { font-size:.82rem; columns:2 320px; padding-left:20px; overflow-wrap:anywhere; }
+  .stay { font-size:.85rem; color:var(--mute); }
+  .legs { margin-top:6px; font-size:.88rem; border-top:1px dashed var(--line); padding-top:6px; }
+  .legs div { display:flex; justify-content:space-between; gap:8px; }
+  #compare { min-width:1400px; }
+  .park { margin:6px 0 0; padding:6px 0 0; list-style:none; font-size:.88rem; border-top:1px dashed var(--line); }
+  .park li { margin-bottom:4px; }
+  .legs .tot { font-weight:700; margin-top:2px; }
+  .legs span:first-child { white-space:nowrap; }
+  .legs div span:first-child { white-space:normal; }
+  .legs .tot span:first-child, .legs div span:last-child { white-space:nowrap; }
+  section.extra { max-width:1400px; margin:auto; padding:0 24px 40px; }
+  section.extra h2 { font-size:1.3rem; border-bottom:2px solid var(--ink); padding-bottom:4px; }
+  table { border-collapse:collapse; width:100%; background:#fff; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f1efe9; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+  .box h3 { margin:0 0 6px; font-size:1.05rem; }
+  .box ul { margin:0; padding-left:20px; }
+  .num-pin { background:var(--accent); color:#fff; border:2px solid #fff; border-radius:50%; width:26px; height:26px; line-height:22px; text-align:center; font-size:12px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .num-pin.grey { background:#7b8794; }
+  footer { color:var(--mute); font-size:.85rem; text-align:center; padding:20px; }
+  @media (max-width: 900px) {
+    main { grid-template-columns:minmax(0, 1fr); }
+    nav.tabs { flex-wrap:nowrap; overflow-x:auto; padding:6px 12px; gap:6px; }
+    nav.tabs button { padding:6px 10px; font-size:.9rem; white-space:nowrap; }
+    nav.tabs .tag { display:none; }
+    main { padding:0 12px 30px; gap:12px; }
+    #mapWrap { position:sticky; top:46px; height:38vh; order:-1; z-index:900; background:var(--bg); padding-bottom:8px; }
+    .pc { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>福岡．佐賀．長崎．由布院 自駕之旅</h1>
+  <div class="sub">2026 年 12 月 23 日至 2027 年 1 月 2 日．11 日 10 晚</div>
+  <div class="facts">
+    <span class="chip">✈️ 12/23 晚上抵達．1/2 中午回程</span>
+    <span class="chip">🏨 福岡 4 晚 → 唐津 3 晚（A–F）或逐晚換地方（G–J）→ 由布院 1 晚 → 福岡 2 晚</span>
+    <span class="chip">🚗 自駕 4–5 天（12/27 起），共 10 個方案；G–J 包括長崎，向西玩首選 J</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" id="tabs"></nav>
+
+<main>
+  <div>
+    <div class="plan-sum" id="planSum"></div>
+    <div id="days"></div>
+  </div>
+  <div id="mapWrap"><div id="map" role="region" aria-label="行程地圖"></div></div>
+</main>
+
+<section class="extra">
+  <h2>唐津、長崎、佐賀：哪個次序最順</h2>
+  <p class="stay">以下比較由福岡出發、走完三地再到由布院的六種次序（佐賀以佐賀市計算，路面暢通時間，單位為分鐘）。佐賀在長崎與由布院之間，所以放在最後最順；放在中間或開頭都要繞路。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>次序</th><th>各段車程</th><th>合共</th><th>年末休館影響（12/27 起）</th></tr>
+    <tr style="background:#fff3e6"><td><strong>唐津 → 長崎 → 佐賀 → 由布院</strong>（方案 J）</td><td>38＋89＋83＋101</td><td><strong>5 小時 11 分</strong></td><td>✅ 唐津城、原爆資料館都趕及</td></tr>
+    <tr><td>唐津 → 佐賀 → 長崎 → 由布院</td><td>38＋39＋83＋164</td><td>5 小時 24 分</td><td>⚠️ 12/29 才到長崎，原爆資料館已休館；12/30 車程最長</td></tr>
+    <tr><td>佐賀 → 唐津 → 長崎 → 由布院</td><td>50＋40＋89＋164</td><td>5 小時 43 分</td><td>⚠️ 同上</td></tr>
+    <tr><td>佐賀 → 長崎 → 唐津 → 由布院</td><td>50＋83＋89＋122</td><td>5 小時 44 分</td><td>⚠️ 12/29 才到唐津，唐津城已休館</td></tr>
+    <tr><td>長崎 → 唐津 → 佐賀 → 由布院</td><td>116＋89＋39＋101</td><td>5 小時 45 分</td><td>✅ 趕及，但取車首日便直入長崎市</td></tr>
+    <tr><td>長崎 → 佐賀 → 唐津 → 由布院</td><td>116＋83＋39＋122</td><td>6 小時</td><td>⚠️ 12/29 才到唐津，唐津城已休館</td></tr>
+  </table></div>
+
+  <h2>沿途好景點：未編入方案 J</h2>
+  <p class="stay">以下都在唐津、長崎、佐賀一帶。「多走」是加入後比方案 J 當日多出的車程（路面暢通時間），未計停留。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>照片</th><th>景點</th><th>看點</th><th>順路位置</th><th>多走</th><th>建議</th></tr>
+    <tr><td data-ph="arita"></td><td><strong>有田內山、陶山神社</strong></td><td>日本瓷器發源地：瓷器鳥居、窯磚圍牆小巷</td><td>12/28 唐津往長崎途中</td><td>多 24 分鐘</td><td><strong>可選</strong>，已列入方案 J 的 12/28。停約 1.5 小時，原爆資料館順延至下午，並略去眼鏡橋；可泊陶山神社免費停車場（約 20 個車位）。陶磁文化館逢星期一休館</td></tr>
+    <tr><td></td><td><strong>水果造型巴士站（小長井）</strong></td><td>海邊的士多啤梨、蜜瓜、西瓜形候車亭，適合拍照</td><td>12/29 長崎往太良途中，就在國道 207 號</td><td>不用繞路</td><td>路過即可看到；未查到專用停車場，切勿停在路肩</td></tr>
+    <tr><td data-ph="hizen"></td><td><strong>肥前濱宿酒藏通</strong></td><td>白壁酒藏老街</td><td>12/29 竹崎海產與祐德稻荷之間</td><td>多 2 分鐘</td><td>時間充裕才停 15 分鐘；酒藏年末多數休業，駕駛者亦不可試飲</td></tr>
+    <tr><td></td><td><strong>千綿站</strong></td><td>面向大村灣的木造海景車站</td><td>12/28 唐津往長崎途中</td><td>多 9 分鐘</td><td>可作中途休息；車位很少</td></tr>
+    <tr><td data-ph="okawachi"></td><td><strong>伊萬里大川內山</strong></td><td>山谷中的秘窯之里，石板路兩旁都是窯元</td><td>12/28 唐津往長崎途中</td><td>多 26 分鐘</td><td>與有田二選一</td></tr>
+    <tr><td></td><td><strong>波佐見西之原</strong></td><td>舊製陶所改建的咖啡店及器皿店</td><td>12/28 唐津往長崎途中</td><td>多 26 分鐘</td><td>與有田二選一；各店星期一及年末營業未能確認</td></tr>
+    <tr><td data-ph="nagoyajo"></td><td><strong>名護屋城跡</strong></td><td>豐臣秀吉出兵朝鮮的大本營，石垣遺跡可望玄界灘</td><td>12/27 呼子之後</td><td>多 8 分鐘</td><td>可取代七ツ釜；博物館免費，逢星期一及 12/29–1/3 休館，只有 12/27 可入內</td></tr>
+    <tr><td data-ph="hado"></td><td><strong>波戶岬</strong></td><td>海中展望塔、即烤海螺</td><td>12/27 呼子之後</td><td>多 15 分鐘</td><td>可取代七ツ釜</td></tr>
+    <tr><td data-ph="hamanoura"></td><td><strong>濱野浦梯田</strong></td><td>面海梯田日落；冬季沒有灌水，景色較平淡</td><td>12/28</td><td>多 44 分鐘</td><td>不建議：灌水期在春季，冬天不值得繞路</td></tr>
+    <tr><td data-ph="tenkaiho"></td><td><strong>九十九島（展海峰）</strong></td><td>島群全景，日落最美</td><td>12/28 唐津往長崎途中</td><td>多 67 分鐘</td><td>要放棄長崎市內半天；適合多留一天時加入</td></tr>
+    <tr><td></td><td><strong>鍋冠山展望台</strong></td><td>就在哥拉巴園後山，近距離看長崎港夜景或晨景</td><td>12/28 夜晚或 12/29 早上</td><td>多 9 分鐘</td><td>免費，31 個車位；如稻佐山斜坡車因強風停駛，可作後備</td></tr>
+    <tr><td></td><td><strong>軍艦島登陸</strong></td><td>海上煤礦廢墟，世界文化遺產</td><td>長崎</td><td>船程約 3 小時</td><td>佔去半天，冬季風浪大時不能登陸；長崎多住一晚才適合</td></tr>
+    <tr><td data-ph="ureshino"></td><td><strong>嬉野溫泉</strong></td><td>溫泉湯豆腐、嬉野茶</td><td>12/29 祐德稻荷之後</td><td>多 17 分鐘</td><td>可代替武雄作 12/29 住宿</td></tr>
+    <tr><td data-ph="mifune"></td><td><strong>御船山樂園</strong></td><td>斷崖下的日式庭園，池水倒影</td><td>12/30 武雄神社旁</td><td>多 6 分鐘</td><td>時間充裕可加；賞花期在春天及紅葉季，冬季較靜，年末營業待確認</td></tr>
+    <tr><td></td><td><strong>佐賀城本丸歷史館</strong></td><td>木造復原的藩主本丸御殿</td><td>12/30 往吉野ヶ里途中</td><td>多 15 分鐘</td><td>12/29–1/1 休館，今次不適合</td></tr>
+    <tr><td data-ph="mameda"></td><td><strong>日田豆田町</strong></td><td>江戶老街、鰻魚飯</td><td>12/30 吉野ヶ里之後</td><td>多 5 分鐘</td><td>不想看遺跡，可改在這裏午餐及散步</td></tr>
+  </table></div>
+
+  <h2 id="lodging">方案 J 住宿建議</h2>
+  <p class="stay">以 2 位成人同住一間房計算，價錢為 2026-12-16 在訂房網站查得，空房、價錢及取消條款隨時變動，請以訂房頁為準。武雄溫泉首兩間的連結會開啟同一個地區清單，請按名稱尋找。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>日期及地區</th><th>住宿</th><th>評分</th><th>房型及特點</th><th>兩人價錢</th><th>泊車</th><th>取消</th></tr>
+    <tr><td rowspan="2"><strong>12/27 唐津</strong></td><td><a href="https://www.booking.com/hotel/jp/karatsu.html?checkin=2026-12-27&amp;checkout=2026-12-28&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">洋々閣</a><br><strong>首選</strong></td><td>9.7 / 10</td><td>老字號日式旅館，和室鋪床，浴室共用，連早餐</td><td>HK$1,629</td><td>訂房前查詢</td><td>可免費取消，限期見訂房頁</td></tr>
+    <tr><td><a href="https://www.booking.com/hotel/jp/r9-the-yard-tang-jin.html?checkin=2026-12-27&amp;checkout=2026-12-28&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">HOTEL R9 The Yard 唐津</a></td><td>8.2 / 10</td><td>獨立組合屋式客房，經濟之選，不含餐</td><td>HK$389</td><td>訂房前查詢</td><td>可免費取消，限期見訂房頁</td></tr>
+    <tr><td rowspan="2"><strong>12/28 長崎</strong></td><td><a href="https://www.agoda.com/luke-plaza-hotel/hotel/nagasaki-jp.html?checkIn=2026-12-28&amp;los=1&amp;adults=2&amp;rooms=1&amp;currency=HKD" target="_blank" rel="noopener">Luke Plaza Hotel</a><br><strong>首選</strong></td><td>8.7 / 10</td><td>稻佐山半山，頂層海景雙床房，連早餐</td><td>HK$1,271，另加稅（Agoda）</td><td>¥1,000／晚，毋須預約</td><td>12/27 前免費</td></tr>
+    <tr><td><a href="https://www.booking.com/hotel/jp/candeo-hotels-nagasaki.html?checkin=2026-12-28&amp;checkout=2026-12-29&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">Candeo Hotels 長崎新地中華街</a></td><td>8.6 / 10</td><td>鄰近中華街，方便步行及乘電車，不含餐</td><td>HK$1,006，另加 10% 稅</td><td>附近公眾停車場 ¥1,200／日，不設預約</td><td>12/27 前免費</td></tr>
+    <tr><td rowspan="3"><strong>12/29 武雄溫泉</strong></td><td><a href="https://www.jalan.net/410000/LRG_410500/SML_410505/?stayYear=2026&amp;stayMonth=12&amp;stayDay=29&amp;stayCount=1&amp;roomCount=1&amp;adultNum=2" target="_blank" rel="noopener">ペンション ピクニック</a><br><strong>首選</strong></td><td>4.4 / 5</td><td>雙床房，有貸切（包場）溫泉，連早餐</td><td>¥17,800（含稅）</td><td>訂房前查詢</td><td>見訂房頁；查詢時只餘 1 間</td></tr>
+    <tr><td><a href="https://www.jalan.net/410000/LRG_410500/SML_410505/?stayYear=2026&amp;stayMonth=12&amp;stayDay=29&amp;stayCount=1&amp;roomCount=1&amp;adultNum=2" target="_blank" rel="noopener">七彩ホテル</a></td><td>4.3 / 5</td><td>2026 年新開，車站步行 2 分鐘，天然溫泉大浴場，連早餐</td><td>¥25,400（含稅）</td><td>免費</td><td>見訂房頁</td></tr>
+    <tr><td><a href="https://www.booking.com/hotel/jp/ond-ondohoteru.html?checkin=2026-12-29&amp;checkout=2026-12-30&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">OND HOTEL</a></td><td>9.0 / 10</td><td>雙床房，一泊兩食</td><td>HK$4,659（含稅）</td><td>免費，毋須預約</td><td>12/22 前免費</td></tr>
+    <tr><td rowspan="2"><strong>12/30 由布院</strong></td><td><a href="https://www.booking.com/hotel/jp/lu-guan-hatisunomi.html?checkin=2026-12-30&amp;checkout=2026-12-31&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">旅館 はちすの糸</a><br><strong>首選</strong></td><td>9.1 / 10</td><td>雙人床房，一泊兩食</td><td>HK$2,198，另加 10% 稅</td><td>免費，不可預留車位</td><td>12/23 前免費；查詢時只餘 1 間</td></tr>
+    <tr><td><a href="https://www.booking.com/hotel/jp/yufuin-sansuikan.html?checkin=2026-12-30&amp;checkout=2026-12-31&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">由布院 山水館</a></td><td>8.7 / 10</td><td>雙床房，一泊兩食，含飲品任飲</td><td>HK$3,830，另加 10% 稅及溫泉稅</td><td>免費，毋須預約</td><td>12/23 前免費；查詢時只餘 1 間</td></tr>
+    <tr><td rowspan="2"><strong>12/31–1/2 福岡（兩晚）</strong></td><td><a href="https://www.booking.com/hotel/jp/richmond-hakata-ekimae.html?checkin=2026-12-31&amp;checkout=2027-01-02&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">Richmond Hotel 博多站前</a><br><strong>首選</strong></td><td>8.7 / 10</td><td>雙人床房，不含餐</td><td>兩晚 HK$2,960，或另加稅</td><td>¥1,500／日</td><td>12/31 下午 6 時前免費</td></tr>
+    <tr><td><a href="https://www.booking.com/hotel/jp/yaoji-hakata.html?checkin=2026-12-31&amp;checkout=2027-01-02&amp;group_adults=2&amp;no_rooms=1&amp;selected_currency=HKD" target="_blank" rel="noopener">八百治博多ホテル</a></td><td>8.1 / 10</td><td>雙人床房，館內有天然溫泉，不含餐</td><td>兩晚 HK$2,902，另加 10% 稅及城市稅</td><td>附近公眾停車場 ¥1,500／日</td><td>12/30 前免費</td></tr>
+  </table></div>
+
+  <h2>十個方案比較</h2>
+  <div style="overflow-x:auto"><table id="compare"></table></div>
+  <p class="stay">泊車資料列於每日行程之下，按停車場名稱可開啟地圖導航；收費及車位以現場為準。車程由 OSRM 開源路線引擎按 OpenStreetMap 道路計算，屬路面暢通時間；冬季及年末建議預留多約 30%。渡輪不計入車程。</p>
+
+  <h2>參考了哪些網上自駕行程</h2>
+  <p class="stay">方案 G、H、I、J 參考以下遊記及影片的住宿節奏：自駕時大多每晚換一個地方，長崎住一至兩晚看夜景，溫泉鄉則選一泊兩食。遊記年份不一，營業時間以本頁核實表為準。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>遊記</th><th>每晚住宿地</th><th>借用了甚麼</th></tr>
+    <tr><td><a href="https://moonsally.com/kitakyushu2019/">沙粒的天空：北九州八天七夜自駕</a></td><td>博多 → 佐賀 → 雲仙 → 長崎 → 豪斯登堡 → 嬉野 → 唐津</td><td>最接近佐賀＋長崎的路線，G 與 H 都以此為藍本</td></tr>
+    <tr><td><a href="https://wetravelhk.com/%E6%97%A5%E6%9C%AC%E5%8C%97%E4%B9%9D%E5%B7%9E%E8%87%AA%E9%A7%95%E9%81%8A8%E6%97%A57%E5%A4%9C%E6%87%B6%E4%BA%BA%E5%8C%85/">We Travel（香港）：北九州自駕遊 8 日 7 夜</a></td><td>福岡 → 別府 → 由布院 → 熊本 → 長崎 → 福岡</td><td>熊本與島原之間連車乘渡輪，I 為相反方向</td></tr>
+    <tr><td><a href="https://www.popdaily.com.tw/forum/travel/1387985">PopDaily：北九州 8 天 7 夜自駕（2022 年 12 月）</a></td><td>福岡 → 長崎 2 晚 → 熊本 → 高千穗 → 黑川 → 別府</td><td>同為聖誕至年末；長崎市內泊車後改乘電車。作者 12/24 遇上大雪封路，要繞道而行</td></tr>
+    <tr><td><a href="https://flyblog.cc/kyushu/">飛天璇的口袋：北九州 8 天 7 夜自駕</a></td><td>博多 → 由布院 → 高千穗 → 熊本 → 長崎 → 博多 2 晚</td><td>由布院一泊兩食、清晨看金鱗湖；稻佐山夜景後住長崎市</td></tr>
+    <tr><td><a href="https://travel.yam.com/article/113279">輕旅行：九州八天自駕</a></td><td>博多 → 別府 → 熊本 → 武雄 → 長崎 → 博多 2 晚</td><td>武雄溫泉、豐玉姬神社及肥前濱宿</td></tr>
+    <tr><td><a href="https://smallchin.com/29861/">陳小沁：北九州 10 天 9 夜自駕</a></td><td>博多 → 由布院 → 黑川 → 熊本 → 長崎 → 豪斯登堡 → 小倉 → 博多 → 天神</td><td>上午長崎南山手、下午豪斯登堡並住在旁邊，與 H 的 12/29 相同</td></tr>
+  </table></div>
+
+  <h3>影片參考</h3>
+  <div style="overflow-x:auto"><table>
+    <tr><th>影片</th><th>走法</th><th>借用了甚麼</th></tr>
+    <tr><td><a href="https://www.youtube.com/watch?v=Ud-7WS2as_I">一隻阿圓（2025 年 12 月）</a></td><td>佐賀市 → 太良 → 祐德稻荷 → 古湯溫泉 → 唐津 → 呼子 → 長崎</td><td>大魚神社接祐德稻荷；呼子活烏賊後往長崎，傍晚上稻佐山</td></tr>
+    <tr><td><a href="https://www.youtube.com/watch?v=SBaUxW-chH0">Sunny &amp; Kathy（2026 年 5 月）</a></td><td>博多 → 嬉野 → 祐德稻荷 → 太良 → 武雄</td><td>竹崎蟹及燒牡蠣、大魚神社、武雄神社，最後住武雄溫泉</td></tr>
+    <tr><td><a href="https://www.youtube.com/watch?v=x5kHGhdv8TQ">日本失心瘋（2024 年 8 月）</a></td><td>鳥栖 → 古湯 → 唐津 → 伊萬里 → 有田 → 武雄 → 嬉野</td><td>唐津市內與武雄神社、圖書館</td></tr>
+    <tr><td><a href="https://www.youtube.com/shorts/wcIZ79uS1jc">去趣（短片）</a></td><td>佐賀景點精選</td><td>大魚神社、祐德稻荷、武雄大楠、竹崎蟹</td></tr>
+    <tr><td><a href="https://www.youtube.com/watch?v=y3hJFswGZD0">Sunny &amp; Kathy（2026 年 6 月）</a></td><td>武雄 → 唐津 → 福岡 → 太宰府</td><td>鏡山展望台、虹之松原，可作唐津後備</td></tr>
+  </table></div>
+
+  <h2>去過糸島？同類海岸替代推介</h2>
+  <p class="stay">方案 A–F 原先安排糸島的日子已全部改為以下地點；未編入方案的，可與 12/29 的行程對調。車程為路面暢通時間。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>照片</th><th>地點</th><th>與糸島相似之處</th><th>車程</th><th>編入方案</th></tr>
+    <tr><td data-ph="miyaji"></td><td>福津（宮地嶽神社、福間海岸）</td><td>最接近糸島的感覺：沙灘長堤、海邊咖啡店，參道石階筆直通往大海</td><td>博多 → 福津約 28 分鐘；福津 → 唐津約 1 小時 5 分鐘</td><td>C（12/27）</td></tr>
+    <tr><td data-ph="hoto"></td><td>高島（寶當神社）</td><td>離島漁村慢活，神社以求中彩票聞名</td><td>博多 → 唐津約 47 分鐘，再乘渡輪約 10 分鐘</td><td>A（12/27）</td></tr>
+    <tr><td data-ph="ouo"></td><td>太良（大魚神社海中鳥居、牡蠣小屋）</td><td>取代二見浦海中鳥居及牡蠣小屋；12/27 滿潮為 11:50，正午可見鳥居立在海中；12/29 滿潮為 13:00</td><td>博多 → 太良約 1 小時 30 分鐘；太良 → 唐津約 1 小時 5 分鐘</td><td>D（12/27）、J（12/29）</td></tr>
+    <tr><td data-ph="hamanoura"></td><td>波戶岬、濱野浦梯田（玄海町）</td><td>玄界灘海岸公路與日落</td><td>唐津出發，見方案 F</td><td>F（12/28）</td></tr>
+    <tr><td data-ph="shika"></td><td>志賀島、海之中道</td><td>兩邊是海的沙洲公路，環島約 10 公里，金印公園可望能古島</td><td>博多約 30 分鐘</td><td>後備：可取代福津</td></tr>
+    <tr><td data-ph="ikitsuki"></td><td>平戶、生月島</td><td>海岸公路風景最壯觀：生月 Sunset Way、塩俵斷崖</td><td>唐津來回約 2 小時 40 分鐘至 3 小時 10 分鐘</td><td>後備：可取代 12/29 行程</td></tr>
+  </table></div>
+
+  <h2>唐津市內推介</h2>
+  <p class="stay">唐津市內多數文化設施 12/29 起休館，最適合 12/27（星期日）或 12/28 下午參觀。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>照片</th><th>地點</th><th>看點</th><th>開放（年末）</th></tr>
+    <tr><td data-ph="castle"></td><td>唐津城</td><td>海邊天守閣，可眺望虹之松原</td><td>9:00–17:00（16:40 截止入館）；12/29–31 休館</td></tr>
+    <tr><td data-ph="hikiyama"></td><td>曳山展示場</td><td>唐津祭 14 台巨型曳山花車（現暫設唐津故鄉會館 Arpino 內）</td><td>9:00–17:00；12/29–31 休館</td></tr>
+    <tr><td data-ph="bank"></td><td>舊唐津銀行</td><td>東京站設計者辰野金吾監修的紅磚建築</td><td>12/29–31 休館</td></tr>
+    <tr><td data-ph="takatori"></td><td>舊高取邸</td><td>明治煤礦大亨宅邸，室內能舞台</td><td>逢星期一及 12/29–1/3 休館（即只有 12/27 可去）</td></tr>
+    <tr><td data-ph="karatsujinja"></td><td>唐津神社</td><td>唐津祭的神社，就在市中心</td><td>全年開放</td></tr>
+    <tr><td data-ph="niji"></td><td>虹之松原</td><td>日本三大松原，約 4.5 公里松林海岸</td><td>全年開放</td></tr>
+    <tr><td data-ph="burger"></td><td>唐津漢堡（松原本店）</td><td>松林內的巴士漢堡店，外賣</td><td>約 10:00–20:00；年末營業待確認</td></tr>
+    <tr><td data-ph="kagami"></td><td>鏡山展望台</td><td>俯瞰虹之松原及唐津灣全景</td><td>全年開放；山路結冰時勿上</td></tr>
+    <tr><td data-ph="yaki"></td><td>唐津燒窯元</td><td>中里太郎右衛門陶房、隆太窯等</td><td>各窯元年末休業日不一，待確認</td></tr>
+    <tr><td data-ph="wagyu"></td><td>晚餐</td><td>唐津站一帶居酒屋（海鮮、地酒）、佐賀牛燒肉；呼子活烏賊宜午餐時段去呼子</td><td>宜預約</td></tr>
+  </table></div>
+
+  <h2>資料核實（2026-12-16）</h2>
+  <p class="stay">✅ 已核實　⚠️ 部分核實或有變數　❓ 查不到今年資料，出發前須確認</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>項目</th><th>結果</th><th>來源</th></tr>
+    <tr><td>瑪麗諾亞城</td><td>✅ 已閉館，新 Outlet 預計 2027 年 4 月開業</td><td><a href="https://www.fashionsnap.com/article/2026-10-29/outlet-hukuoka-mitsui-202/">FASHIONSNAP</a></td></tr>
+    <tr><td>博多站聖誕市集</td><td>✅ 11/7–12/25；平日 16:00–23:00，週末 12:00–23:00</td><td><a href="https://www.trvlogue.com/ja/fukuoka-christmas-market-2026">trvlogue</a></td></tr>
+    <tr><td>柳川暖桌遊船</td><td>✅ 每年 12 月至 2 月；雨天改用普通船</td><td><a href="https://tabi-mag.jp/yanagawa-kotatsu/">tabi-mag</a></td></tr>
+    <tr><td>唐戶市場壽司市集</td><td>✅ 逢星期五、六、日及假日（12/26 為星期六）</td><td><a href="https://hoshinoresorts.com/guide/area/chugoku/yamaguchi/shimonoseki/karatoichiba/">星野集團</a></td></tr>
+    <tr><td>門司港—唐戶渡輪</td><td>✅ 約 5 分鐘，每 20 分鐘一班</td><td><a href="https://tabi-mag.jp/ya0058">tabi-mag</a></td></tr>
+    <tr><td>呼子朝市</td><td>✅ 7:30–12:00，只有元旦休息</td><td><a href="https://rurubu.jp/andmore/spot/80038801">るるぶ</a></td></tr>
+    <tr><td>呼子「河太郎」活烏賊</td><td>✅ 12/28 至 1/4 休業，即 12/27（日）是年內最後營業日；土日 10:00 開店。冬季風浪大時或沒有活烏賊，出發前致電 0955-82-3208</td><td><a href="https://x.com/kawatarou_ybk">官方 X</a>、<a href="https://www.kawataro.jp/yobuko/">官網</a></td></tr>
+    <tr><td>七ツ釜遊覽船</td><td>⚠️ 海面不佳即停航，12–3 月另設休息日</td><td><a href="https://www.navitime.co.jp/category/0707008/41202/">NAVITIME</a></td></tr>
+    <tr><td>波戶岬海中展望塔</td><td>✅ 全年無休，10–3 月 9:00–17:00（惡劣天氣休館）</td><td><a href="https://www.karatsu-kankou.jp/en/sp/spots/detail/51/">唐津觀光協會</a></td></tr>
+    <tr><td>唐津城</td><td>✅ 12/29–31 休館；9:00–17:00，16:40 截止入館</td><td><a href="https://www.airtrip.jp/travel-column/21934">AirTrip</a></td></tr>
+    <tr><td>曳山展示場</td><td>✅ 9:00–17:00，12/29–31 休館（現暫設唐津故鄉會館 Arpino）</td><td><a href="https://rurubu.jp/andmore/spot/80038830">るるぶ</a></td></tr>
+    <tr><td>舊唐津銀行／舊高取邸</td><td>✅ 銀行 12/29–31 休館；高取邸逢星期一及 12/29–1/3 休館</td><td><a href="https://www.navitime.co.jp/category/0705004/41202/">NAVITIME</a></td></tr>
+    <tr><td>唐津漢堡</td><td>⚠️ 約 10:00–20:00、平日無休，年末營業未見公布</td><td><a href="https://rurubu.jp/andmore/spot/80038849">るるぶ</a></td></tr>
+    <tr><td>機場國際線交通</td><td>✅ 博多站筑紫口西鐵直行巴士約 25 分鐘；或地鐵到國內線轉免費接駁巴士約 10 分鐘</td><td><a href="https://www.gltjp.com/ja/article/item/21073/">GLTJ</a></td></tr>
+    <tr><td>元旦購物</td><td>⚠️ 博多運河城往年元旦初賣；AMU 博多往年 1/2 才初賣</td><td><a href="https://www.fukuoka-now.com/en/guides/fukuoka-hatsu-uri-and-fukubukuro-guide/">Fukuoka Now</a></td></tr>
+    <tr><td>九州陶磁文化館（有田）</td><td>✅ 逢星期一及 12/29–1/3 休館</td><td><a href="https://saga-museum.jp/ceramic/docs/kyushuceramic_schedule2026.pdf">官方年度日程</a></td></tr>
+    <tr><td>大川內山</td><td>⚠️ 街道自由散步；鍋島燒會館往年 12/29 休息，窯元各自休業</td><td><a href="https://www.jalan.net/event/evt_199049/spot/">jalan</a></td></tr>
+    <tr><td>武雄溫泉元湯／武雄市圖書館</td><td>✅ 元湯 6:30–24:00，年末照常；圖書館全年開放（歷史資料館 12/28–1/3 休館）</td><td><a href="https://www.yukoyuko.net/onsen/spot/h0000637">ゆこゆこ</a>、<a href="https://www.museum.or.jp/museum/11488">博物館情報</a></td></tr>
+    <tr><td>豪斯登堡燈飾</td><td>✅ 2026/11/6–2027/2/25，約 10:00–21:00（按日而異）</td><td><a href="https://travel.rakuten.co.jp/mytrip/trend/htb-christmas2026-guide">樂天旅遊</a></td></tr>
+    <tr><td>鳥栖 Premium Outlets</td><td>❓ 平日 10:00–20:00，年末時間未公布</td><td><a href="https://san-tatsu.jp/pressrelease/483698/">三菱地所・Simon</a></td></tr>
+    <tr><td>日田豆田町</td><td>❓ 老街店舖各自營業，資料館年末安排查不到</td><td><a href="https://rurubu.jp/andmore/spot/80040689">るるぶ</a></td></tr>
+    <tr><td>金鱗湖晨霧</td><td>⚠️ 10–2 月清晨 5–8 時最常見，晴朗及溫差大時才明顯，並非每天都有</td><td><a href="https://www.jeepe.jp/ja/articles/kinrin-ko-lake-1456">jeepe</a></td></tr>
+    <tr><td>別府地獄巡禮</td><td>✅ 8:00–17:00，全年無休</td><td><a href="https://ontrip.jal.co.jp/kyushu/17578912">JAL ontrip</a></td></tr>
+    <tr><td>JR 特急 Sonic</td><td>✅ 博多—別府約 2 小時，指定席 ¥6,910（旺季加價）</td><td><a href="https://jr-group.jp/sonic-ryokin/">JR 料金表</a></td></tr>
+    <tr><td>高速巴士「ゆふいん號」</td><td>✅ 西鐵營運，博多—由布院約 2 小時，¥2,990–3,250</td><td><a href="https://travel.rakuten.co.jp/bus/agt/1972.html">樂天巴士</a></td></tr>
+    <tr><td>太宰府初詣交通管制</td><td>❓ 今年安排未公布；元旦三日全日擠擁</td><td><a href="https://sp.jorudan.co.jp/newyear/spot_0181.html">ジョルダン</a></td></tr>
+    <tr><td>櫛田神社跨年</td><td>✅ 年末年始境內通宵開放，元旦 0:00 歲旦祭</td><td><a href="https://banzokubiology.com/kushida-shrine-newyear-crowd/">banzokubiology</a></td></tr>
+    <tr><td>BOSS E・ZO FUKUOKA</td><td>⚠️ 往年 12/31 及元旦照常營業（12/31 縮短），今年時間未公布</td><td><a href="https://e-zofukuoka.com/en/news/info/202112074563">官網（往年）</a></td></tr>
+    <tr><td>Marine World 海の中道</td><td>✅ 年末年始照常，冬季 10:00–17:00</td><td><a href="https://www.crossroadfukuoka.jp/feature/oshogatsu">Crossroad Fukuoka</a></td></tr>
+    <tr><td>大魚神社海中鳥居潮汐</td><td>✅ 12/27 大浦滿潮 11:50（478 cm）、乾潮 17:46；12/29 滿潮 13:00（437 cm）、乾潮 19:05</td><td><a href="https://www.data.jma.go.jp/kaiyou/data/db/tide/suisan/txt/2026/OU.txt">日本氣象廳</a></td></tr>
+    <tr><td>太良牡蠣小屋</td><td>⚠️ 竹崎海產 11–3 月平日 10:00–16:30（15:30 截止點餐）、週末 10:00–17:00，只有元旦休息；今年年末安排未見公布</td><td><a href="https://takezaki-kaisan.com/">竹崎海產</a></td></tr>
+    <tr><td>吉野ヶ里歷史公園</td><td>✅ 9:00–17:00，成人 ¥460；休園日只有 12/31、1 月第 3 個星期一及翌日，即 12/30 開園</td><td><a href="https://www.yoshinogari.jp/information/use/">官網</a></td></tr>
+    <tr><td>佐賀城本丸歷史館</td><td>✅ 9:30–18:00；12/29–1/1 休館，故未編入方案</td><td><a href="https://saga-museum.jp/sagajou/information/">官網</a></td></tr>
+    <tr><td>唐津—高島渡輪</td><td>⚠️ 約 10 分鐘；唐津發 7:50、10:00、11:40、14:10、16:00、18:00，高島發 7:00、9:00、10:45、13:20、15:00、17:00。時刻表未註明日期，出發前須致電 0955-72-2160 確認</td><td><a href="https://www.pref.saga.lg.jp/kiji003119570/3_119570_up_1ay25le2.pdf">佐賀縣</a></td></tr>
+    <tr><td>宮地嶽神社、福津海岸</td><td>✅ 停車場約 600 個車位；夕陽「光之道」只在每年 2 月及 10 月下旬前後出現，12 月看石階及海景</td><td><a href="https://www.crossroadfukuoka.jp/feature/miyajidake">Crossroad Fukuoka</a></td></tr>
+    <tr><td>長崎原爆資料館</td><td>✅ 12/29–31 休館，12 月 8:30–17:30（17:00 截止入館）。⚠️ 正更新展示，至 2027 年 3 月部分展區停用</td><td><a href="https://nabmuseum.jp/">官網</a>、<a href="https://travel.ava-intel.com/feature/domestic/nagasaki/nagasaki-atomic-guide/">參觀指南</a></td></tr>
+    <tr><td>哥拉巴園</td><td>✅ 11/1–12/31 為 8:00–20:00（19:40 截止入園），成人 ¥1,300</td><td><a href="https://glover-garden.jp/guide/">官網</a></td></tr>
+    <tr><td>大浦天主堂</td><td>⚠️ 11–2 月 8:30–17:30（17:00 截止入場），成人 ¥1,000；教會活動期間或休館，年末安排未見公布</td><td><a href="https://oura-church.jp/guide/">官網</a></td></tr>
+    <tr><td>稻佐山纜車及斜坡車</td><td>✅ 官網列明年末年始照常；9:00–22:00，強風停運。山頂停車場 12/28 可直接駛入；12/27 及 12/29–31 的 18:00–22:00 不准私家車進入</td><td><a href="https://inasayama.info/qa/">官網</a>、<a href="https://inasayama.info/wp-content/uploads/car.pdf">規制日曆</a></td></tr>
+    <tr><td>島原外港—熊本港渡輪</td><td>⚠️ 平日 13:50 開為快船（約 30 分鐘），另一公司 13:40 開（60 分鐘）；4–5 米車連司機 ¥5,100／¥3,900，開船前 30 分鐘辦手續。年末加開或停航須向船公司確認</td><td><a href="https://jp.lauttainfo.com/kumamoto-shimabara-ferry/">航線資料</a>、<a href="https://www.kyusho-ferry.co.jp/diagram/">九商渡輪</a></td></tr>
+    <tr><td>熊本城</td><td>❓ 今年年末安排未公布；去年只有 12/29 休園。夏季地震後已於 8 月重開</td><td><a href="https://x.com/kumamoto_castle/status/2001096760824095105">官方（去年）</a>、<a href="https://kumanichi.com/articles/2024755">熊本日日新聞</a></td></tr>
+    <tr><td>2026 年熊本地震後路況</td><td>⚠️ 九州道 8 月中全線重開；11/19 地震後八代—人吉段再封閉，該段在熊本市以南，不在本行程路線上。出發前再查</td><td><a href="https://kuruma-news.jp/post/1143447">くるまのニュース</a></td></tr>
+    <tr><td>雲仙冬季路面</td><td>⚠️ 12 月上旬起或下雪，寒流時路面結冰，須用雪胎並查當日路況</td><td><a href="https://kyusyutravelguide.com/unzen-onsen/">雲仙溫泉指南</a></td></tr>
+    <tr><td>島原城</td><td>⚠️ 9:00–17:30，資料列為無休；年末未見公布，電話 0957-62-4766</td><td><a href="https://www.gltjp.com/ja/directory/item/12468/">GLTJ</a></td></tr>
+    <tr><td>香港國際駕駛許可證</td><td>✅ 日本接受（日內瓦公約格式）</td><td><a href="https://www.japan.travel/hk/plan/getting-around/cars/">日本國家旅遊局</a></td></tr>
+    <tr><td>九州高速周遊券 KEP</td><td>✅ 發售至 2027/3/31；2 天 ¥6,200 起</td><td><a href="https://www.w-nexco.co.jp/global/tw/kep/">NEXCO 西日本</a></td></tr>
+    <tr><td>雪胎</td><td>✅ 福岡須另選，Nippon 租車不提供雪鏈</td><td><a href="https://www.nipponrentacar.co.jp/zh-CHT/car_price/option/studless-tire.html">日本租車</a></td></tr>
+    <tr><td>訪日旅客熱線</td><td>✅ 050-3816-2787，24 小時，設中文</td><td><a href="https://www.japan.travel/en/plan/hotline/">JNTO</a></td></tr>
+  </table></div>
+
+  <h2>出發前準備</h2>
+  <div class="cols">
+    <div class="box"><h3>🚗 自駕</h3><ul>
+      <li>國際駕駛許可證（香港運輸署申請，須為日內瓦公約格式、簽發後一年內使用），並攜同香港駕駛執照正本</li>
+      <li>日本與香港同樣靠左行車</li>
+      <li>租車時指定<strong>雪胎（スタッドレスタイヤ）</strong>：福岡租車並非標準配備，要另付選項費；日本租車（Nippon）不提供雪鏈</li>
+      <li>租用 ETC 卡；九州高速周遊券（KEP）2 天 ¥6,200 起，只在租車店購買，部分公司（如 Toyota、Budget）已不出售，訂車時要問清楚</li>
+      <li>確認博多取車店 12/31 的營業時間（待確認）</li>
+    </ul></div>
+    <div class="box"><h3>🎍 年末年始</h3><ul>
+      <li>12/31 至 1/3 不少餐廳及景點休息或縮短營業時間</li>
+      <li>呼子朝市元旦休息</li>
+      <li>唐津城 12/29–31 休館；九州陶磁文化館逢星期一及 12/29–1/3 休館</li>
+      <li>日田豆田町資料館年末或休館（待確認，老街仍可散步）</li>
+      <li>瑪麗諾亞城已閉館，新 Outlet 預計 2027 年 4 月開業</li>
+      <li>太宰府元旦初詣人潮極多，宜改往市區神社</li>
+      <li>1/1 起百貨公司及 Outlet 有福袋發售</li>
+    </ul></div>
+    <div class="box"><h3>📝 待辦</h3><ul>
+      <li>預訂 12/30 由布院溫泉旅館（一泊兩食，旺季宜盡早）</li>
+      <li>選方案 G、H、I、J：改訂 12/27–29 各站住宿，並留意已訂唐津住宿的取消期限</li>
+      <li>預訂 12/31、1/1 福岡酒店</li>
+      <li>預訂租車（12/27 取車、12/31 還車）</li>
+      <li>旅遊保險</li>
+    </ul></div>
+    <div class="box"><h3>☎️ 緊急聯絡</h3><ul>
+      <li>警察 110．救護車及消防 119</li>
+      <li>日本觀光局訪日旅客熱線 050-3816-2787（24 小時，設中文）</li>
+      <li>入境處 1868 求助熱線（香港）</li>
+    </ul></div>
+  </div>
+
+  <h2>照片來源</h2>
+  <p class="stay">照片只供參考，季節及現況或有不同。全部取自 Wikimedia Commons，按各自授權使用（顯示時裁切）。</p>
+  <details><summary>顯示作者及授權</summary><ul id="credits"></ul></details>
+</section>
+
+<dialog id="lb" aria-label="照片"><img alt=""><p></p><button autofocus>關閉</button></dialog>
+
+<footer>地圖 © OpenStreetMap 貢獻者．路線 © OSRM．景點及停車場位置為約數，實際以導航為準</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = m => m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分`;
+
+const map = L.map('map', { scrollWheelZoom: true });
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18, attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+let DATA, plan, activeDay = null;
+
+fetch('data.json').then(r => r.json()).then(d => {
+  DATA = d;
+  const tabs = document.getElementById('tabs');
+  d.plans.forEach(p => {
+    const b = $('button');
+    b.setAttribute('role', 'tab');
+    b.append(`${p.id}．${p.name}`, $('span', 'tag', p.tag));
+    b.onclick = () => selectPlan(p.id);
+    b.dataset.id = p.id;
+    tabs.append(b);
+  });
+  buildCompare();
+  buildPhotos();
+  selectPlan(location.hash.slice(1) || 'J');
+  addEventListener('hashchange', () => selectPlan(location.hash.slice(1)));
+});
+
+const allDays = p => p.days;
+
+function selectPlan(id) {
+  plan = DATA.plans.find(p => p.id === id) || DATA.plans[0];
+  history.replaceState(null, '', '#' + plan.id);
+  document.documentElement.style.setProperty('--accent', plan.color);
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.id === plan.id));
+
+  const s = document.getElementById('planSum'); s.replaceChildren();
+  s.append($('h2', null, `方案 ${plan.id}：${plan.name}`), $('div', null, plan.summary));
+  const pc = $('div', 'pc');
+  [['優點', plan.pros], ['留意', plan.cons]].forEach(([h, arr]) => {
+    const box = $('div'); box.append($('strong', null, h));
+    const ul = $('ul'); arr.forEach(t => ul.append($('li', null, t))); box.append(ul); pc.append(box);
+  });
+  s.append(pc, $('div', 'stay', `適合：${plan.fit}`));
+
+  const wrap = document.getElementById('days'); wrap.replaceChildren();
+  allDays(plan).forEach(day => wrap.append(dayCard(day)));
+  activeDay = null;
+  draw();
+}
+
+function dayCard(day) {
+  const c = $('div', 'day'); c.tabIndex = 0; c.dataset.day = day.day;
+  const hd = $('div', 'hd');
+  hd.append($('span', 'num', `Day ${day.day}`), $('span', 'title', day.title), $('span', 'date', day.date),
+            $('span', day.legs ? 'badge drive' : 'badge', day.legs ? '🚗 自駕' : '🚆 公共交通'));
+  c.append(hd);
+  const sc = $('div', 'sched');
+  let last = null;
+  day.sched.forEach(([slot, text]) => {
+    sc.append($('span', 'slot s-' + slot, slot === last ? '' : slot), $('span', 'txt', text));
+    last = slot;
+  });
+  c.append(sc);
+  if (day.photos.length) {
+    const g = $('div', 'photos');
+    day.photos.forEach(k => g.append(photo(k)));
+    c.append(g);
+  }
+  c.append($('div', 'stay', `🏨 住宿：${day.stay}`));
+  if (day.legs) {
+    const lg = $('div', 'legs');
+    let km = 0, min = 0;
+    day.legs.forEach(l => {
+      if (!l.ferry) { km += l.km; min += l.min; }
+      const r = $('div');
+      r.append($('span', null, `${l.ferry ? '⛴ ' : ''}${DATA.places[l.from].name} → ${DATA.places[l.to].name}`), $('span', null, `${l.km} km．${fmt(l.min)}`));
+      lg.append(r);
+    });
+    const t = $('div', 'tot');
+    t.append($('span', null, '當日合共'), $('span', null, `${km} km．${fmt(min)}（宜預留 ${fmt(Math.round(min * 1.3 / 5) * 5)}）`));
+    lg.append(t); c.append(lg);
+  }
+  const stops = [...new Set(day.route || [])].filter(k => DATA.parking[k]);
+  if (stops.length) {
+    const ul = $('ul', 'park');
+    stops.forEach(k => {
+      const p = DATA.parking[k], li = $('li');
+      li.append($('strong', null, `🅿️ ${DATA.places[k].name}：`), p.map ? link(p.name, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.map)) : p.name, `．${p.info}`);
+      if (p.src) li.append('（', link('來源', p.src), '）');
+      ul.append(li);
+    });
+    c.append(ul);
+  }
+  const pick = () => { activeDay = activeDay === day.day ? null : day.day; draw(); };
+  c.onclick = pick;
+  c.onkeydown = e => { if (e.target !== c) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  return c;
+}
+
+const lb = document.getElementById('lb');
+lb.onclick = e => { if (e.target === lb || e.target.tagName === 'BUTTON') lb.close(); };
+
+function link(text, href) {
+  const a = $('a', null, text);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener';
+  a.onclick = e => e.stopPropagation();
+  return a;
+}
+const credit = p => link(`${p.artist}／${p.license}`, p.page);
+
+function photo(key) {
+  const p = DATA.photos[key];
+  const b = $('button', 'ph'); b.type = 'button';
+  const im = $('img'); im.loading = 'lazy'; im.src = `img/${key}.jpg`; im.alt = '';
+  b.append(im, $('span', null, p.name));
+  b.onclick = e => {
+    e.stopPropagation();
+    const big = lb.querySelector('img'); big.src = im.src; big.alt = p.name;
+    lb.querySelector('p').replaceChildren(p.name + '．照片：', credit(p));
+    lb.showModal();
+  };
+  return b;
+}
+
+function buildPhotos() {
+  document.querySelectorAll('td[data-ph]').forEach(td => td.append(photo(td.dataset.ph)));
+  const ul = document.getElementById('credits');
+  Object.values(DATA.photos).forEach(p => { const li = $('li', null, p.name + '：'); li.append(credit(p)); ul.append(li); });
+}
+
+function pin(key, label, grey) {
+  const p = DATA.places[key];
+  return L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<div class="num-pin${grey ? ' grey' : ''}">${label}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+          .bindTooltip(p.name);
+}
+
+function draw() {
+  layer.clearLayers();
+  document.querySelectorAll('.day').forEach(c => c.classList.toggle('active', +c.dataset.day === activeDay));
+  const bounds = [];
+  allDays(plan).forEach(day => {
+    const on = activeDay === null || activeDay === day.day;
+    if (day.geometry) {
+      L.polyline(day.geometry, { color: plan.color, weight: on ? 5 : 2, opacity: on ? .9 : .25 }).addTo(layer)
+        .bindTooltip(`Day ${day.day}：${day.title}`);
+      if (on) bounds.push(...day.geometry);
+    }
+    if (!on) return;
+    const keys = day.route || day.pins;
+    keys.forEach((k, i) => {
+      pin(k, activeDay === null ? day.day : i + 1, !day.route).addTo(layer);
+      const p = DATA.places[k]; bounds.push([p.lat, p.lon]);
+    });
+  });
+  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
+}
+
+function buildCompare() {
+  const t = document.getElementById('compare');
+  const stats = DATA.plans.map(p => {
+    const per = p.days.filter(d => d.legs).map(d => d.legs.filter(l => !l.ferry).reduce((a, l) => ({ km: a.km + l.km, min: a.min + l.min }), { km: 0, min: 0 }));
+    return { km: per.reduce((a, x) => a + x.km, 0), min: per.reduce((a, x) => a + x.min, 0), max: Math.max(...per.map(x => x.min)) };
+  });
+  const rows = [
+    ['', ...DATA.plans.map(p => `${p.id}．${p.name}`)],
+    ['定位', ...DATA.plans.map(p => p.summary)],
+    ['12/27–29 住宿', ...DATA.plans.map(p => [...new Set(p.days.slice(4, 7).map(d => d.stay))].join(' → '))],
+    ['12/30 往由布院', ...DATA.plans.map(p => p.days[7].title)],
+    ['12/31 回福岡', ...DATA.plans.map(p => p.days[8].title)],
+    ['自駕日數', ...DATA.plans.map(p => `${p.days.filter(d => d.legs).length} 天`)],
+    ['自駕總里程', ...stats.map(s => `${s.km} km`)],
+    ['自駕總車程', ...stats.map(s => fmt(s.min))],
+    ['最長一日', ...stats.map(s => fmt(s.max))],
+    ['適合', ...DATA.plans.map(p => p.fit)],
+  ];
+  rows.forEach((r, i) => {
+    const tr = $('tr');
+    r.forEach((v, j) => tr.append($(i === 0 || j === 0 ? 'th' : 'td', null, v)));
+    t.append(tr);
+  });
+}
+</script>
+</body>
+</html>
