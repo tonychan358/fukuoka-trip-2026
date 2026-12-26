@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>福岡．唐津．長崎．由布院之旅 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --ink:#1f2933; --mute:#64707d; --line:#e3e7ea; --bg:#f3f6f5; --card:#fff; --accent:#0f766e; --accent2:#e7f4f2;
+          --tabs:64px; --safe:env(safe-area-inset-bottom, 0px); }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; color:var(--ink); background:var(--bg);
+         line-height:1.55; font-size:16px; -webkit-text-size-adjust:100%; }
+  a { color:var(--accent); }
+  button { font:inherit; color:inherit; }
+  .mute { color:var(--mute); font-size:.85rem; }
+
+  /* login */
+  #login { display:none; max-width:360px; margin:60px auto; background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px; }
+  body.locked #login { display:block; }
+  body.locked #app, body.locked #tabs { display:none; }
+  #login h1 { margin:0 0 4px; font-size:1.25rem; }
+  #login input[type=password] { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-top:12px; }
+  #login .row { display:flex; align-items:center; gap:6px; margin-top:10px; font-size:.95rem; }
+  #login button { margin-top:12px; width:100%; min-height:46px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; }
+  #login .err { color:#b3261e; min-height:1.4em; margin:8px 0 0; font-size:.9rem; }
+
+  #app { max-width:760px; margin:0 auto; padding-bottom:calc(var(--tabs) + var(--safe) + 12px); }
+
+  /* day pills */
+  #pills { position:sticky; top:0; z-index:1000; display:flex; gap:8px; overflow-x:auto; padding:10px 12px; background:rgba(243,246,245,.96);
+           backdrop-filter:blur(6px); scrollbar-width:none; border-bottom:1px solid var(--line); }
+  #pills::-webkit-scrollbar { display:none; }
+  .pill { flex:0 0 auto; min-height:44px; padding:4px 14px; border:1px solid var(--line); border-radius:22px; background:#fff; line-height:1.2; text-align:center; cursor:pointer; }
+  .pill b { display:block; font-size:.95rem; }
+  .pill small { color:var(--mute); font-size:.72rem; }
+  .pill.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .pill.on small { color:#d4efeb; }
+  .pill.today:not(.on) { border-color:var(--accent); }
+  #pills { padding-top:calc(10px + env(safe-area-inset-top, 0px)); }
+  #slim { position:fixed; top:var(--pills, 66px); left:0; right:0; max-width:760px; margin:0 auto; z-index:999; display:none; padding:4px 14px; font-size:.85rem; font-weight:700; color:var(--accent);
+          background:rgba(243,246,245,.96); border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #slim.show { display:block; }
+  .spots { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+  .spots span { font-size:.78rem; border-radius:999px; padding:1px 9px; background:#fff; border:1px solid var(--line); }
+  .leg { display:inline-block; margin-top:2px; font-size:.75rem; font-weight:700; border-radius:999px; padding:0 8px; background:#e6f2f8; color:#18536d; }
+  .tl li.stayrow .main { background:#fff3d6; border-radius:12px; padding:6px 10px; margin-left:-4px; font-weight:700; }
+  .daynav { display:flex; gap:8px; margin-top:12px; }
+  .daynav .btn { flex:1; }
+  .swipehint { text-align:center; margin-top:6px; }
+
+  /* map + sheet */
+  #mapBox { position:relative; height:42vh; min-height:260px; }
+  #map { position:absolute; inset:0; z-index:0; background:#dfe7e5; }
+  #map.offline { display:grid; place-items:center; color:var(--mute); }
+  #dayHero { position:relative; height:240px; margin:0 -4px 12px; border-radius:16px; overflow:hidden; background:#f4e4bb;
+             box-shadow:inset 0 0 0 1px #00000012; }
+  #dayHero.off { display:none; }
+  #dayHero canvas { touch-action:pan-y !important; cursor:default !important; }
+  body.mapmode #mapBox { min-height:0; height:calc(100vh - var(--tabs) - var(--safe) - var(--pills, 66px)); height:calc(100dvh - var(--tabs) - var(--safe) - var(--pills, 66px)); }
+  body.mapmode #sheet { display:none; }
+  #sheet { position:relative; z-index:500; margin-top:-22px; background:var(--bg); border-radius:22px 22px 0 0; padding:6px 14px 10px;
+           box-shadow:0 -4px 16px rgba(0,0,0,.08); }
+  .handle { width:44px; height:5px; border-radius:3px; background:#c6cfcd; margin:4px auto 10px; }
+  .dhd { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .dhd h1 { margin:0; font-size:1.3rem; line-height:1.3; }
+  .dhd .date { white-space:nowrap; color:var(--accent); font-weight:700; }
+  .badge { display:inline-block; font-size:.78rem; border-radius:6px; padding:1px 8px; margin-top:4px; background:#e6eaed; color:var(--mute); }
+  .badge.drive { background:var(--accent); color:#fff; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-top:12px; }
+  .card h2 { margin:0 0 8px; font-size:1.05rem; }
+
+  /* weather */
+  .wx-top { display:flex; align-items:center; gap:12px; }
+  .wx-ico { font-size:2.4rem; line-height:1; }
+  .wx-t { font-size:2.2rem; font-weight:700; line-height:1; }
+  .wx-t small { display:block; font-size:.9rem; font-weight:400; color:var(--mute); margin-top:4px; }
+  .wx-side { flex-shrink:0; }
+  .wx-side { margin-left:auto; text-align:right; font-size:.92rem; }
+  .hours { display:flex; gap:6px; overflow-x:auto; margin-top:10px; padding-bottom:4px; scrollbar-width:thin; }
+  .hr { flex:0 0 52px; text-align:center; border:1px solid var(--line); border-radius:12px; padding:5px 0; font-size:.8rem; background:#fafcfb; }
+  .hr .i { font-size:1.25rem; display:block; }
+  .hr b { font-size:.95rem; }
+  .hr.now { border-color:var(--accent); background:var(--accent2); }
+  .hr .p { display:block; color:#2563eb; font-size:.72rem; min-height:1em; }
+  .warn { margin-top:10px; padding:10px 12px; border-radius:12px; background:#fff4e5; color:#8a4b00; border:1px solid #f6d7a8; font-weight:700; font-size:.95rem; }
+  .warn.snow { background:#fdecec; color:#a11d1d; border-color:#f3c0c0; }
+
+  /* next */
+  .next { background:var(--accent); color:#fff; border:0; }
+  .next .lab { font-size:.85rem; opacity:.9; }
+  .next .big { font-size:1.45rem; font-weight:700; margin:2px 0 4px; }
+  .next .sub { font-size:.95rem; opacity:.95; }
+
+  /* timeline */
+  .tl { list-style:none; margin:0; padding:0; }
+  .tl li { position:relative; padding:0 0 10px 26px; }
+  .tl li::before { content:""; position:absolute; left:8px; top:6px; bottom:-6px; width:2px; background:#d4dcda; }
+  .tl li:last-child::before { display:none; }
+  .tl li .dot { position:absolute; left:2px; top:5px; width:14px; height:14px; border-radius:50%; background:#fff; border:3px solid var(--accent); }
+  .tl .tag { display:inline-block; font-size:.75rem; font-weight:700; border-radius:6px; padding:0 7px; margin-right:6px; vertical-align:1px; }
+  .tl .main { font-size:1rem; }
+  .tl .sub { border-radius:12px; padding:8px 10px; font-size:.92rem; }
+  .tl li.sub-row .dot { width:8px; height:8px; left:5px; top:12px; border-width:0; background:#aeb9b7; }
+  .t-早 { background:#fff3d6; color:#8a5d00; } .t-午 { background:#e2f0e6; color:#2f6b3f; } .t-晚 { background:#e4e6f5; color:#3b4590; }
+  .sub.t-交 { background:#e6f2f8; color:#18536d; } .sub.t-食 { background:#fdeeea; color:#8f3424; } .sub.t-注 { background:#fff4e5; color:#8a4b00; border:1px solid #f6d7a8; }
+  .tl .past { opacity:.45; }
+  .tl li.nextrow .main { background:var(--accent2); border:2px solid var(--accent); border-radius:12px; padding:6px 10px; margin-left:-4px; }
+  .tl li.nextrow .dot { background:var(--accent); box-shadow:0 0 0 4px rgba(15,118,110,.2); }
+
+  /* buttons + lists */
+  .btn { display:flex; align-items:center; justify-content:center; gap:6px; min-height:46px; padding:8px 14px; border-radius:12px; border:1px solid var(--line);
+         background:#fff; color:var(--ink); text-decoration:none; font-weight:700; font-size:.95rem; text-align:center; }
+  .btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .next .btn { margin-top:10px; background:#fff; color:var(--accent); border:0; }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .grid3 .btn { flex-direction:column; gap:0; font-size:.88rem; line-height:1.3; }
+  .grid3 .btn small { font-weight:400; color:var(--mute); font-size:.72rem; }
+  .stops { list-style:none; margin:0; padding:0; }
+  .stops li { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px dashed var(--line); }
+  .stops li:first-child { border-top:0; }
+  .stops li.paper-picked { background:var(--accent2); box-shadow:0 0 0 5px var(--accent2); border-radius:6px; }
+  @media (prefers-reduced-motion:no-preference) {
+    .stops li.paper-picked { animation:paperFlash 1.8s ease-out forwards; }
+    @keyframes paperFlash { 70% { background:var(--accent2); box-shadow:0 0 0 5px var(--accent2); }
+                            to { background:transparent; box-shadow:0 0 0 5px transparent; } }
+  }
+  .stops .n { flex:0 0 26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; font-weight:700; font-size:.8rem; text-align:center; line-height:26px; }
+  .stops .n.g { background:#7b8794; }
+  .stops .tx { flex:1; min-width:0; font-size:.92rem; }
+  .stops .tx small { display:block; color:var(--mute); font-size:.8rem; }
+  .stops .btn { min-height:40px; padding:4px 12px; font-size:.85rem; }
+  .legs div { display:flex; justify-content:space-between; gap:8px; font-size:.9rem; padding:2px 0; }
+  .legs .tot { font-weight:700; border-top:1px dashed var(--line); margin-top:4px; padding-top:6px; }
+  .hotel { display:flex; align-items:center; gap:10px; }
+  .hotel .tx { flex:1; font-weight:700; }
+
+  .photos { display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:8px; }
+  .ph { position:relative; display:block; width:100%; padding:0; border:0; border-radius:10px; overflow:hidden; cursor:zoom-in; background:#e9ecef; aspect-ratio:4/3; }
+  .ph img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph span { position:absolute; inset:auto 0 0 0; padding:14px 8px 4px; font-size:.78rem; color:#fff; text-align:left; background:linear-gradient(transparent, rgba(0,0,0,.75)); }
+  .ph:focus-visible { outline:3px solid var(--accent); }
+
+  /* list + info views */
+  .view { display:none; padding:12px 14px; }
+  body.v-list #vList, body.v-info #vInfo { display:block; }
+  body.v-list #vDay, body.v-info #vDay { display:none; }
+  .trip h1 { margin:0; font-size:1.35rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.85rem; }
+  .dayrow { display:flex; gap:12px; align-items:center; width:100%; text-align:left; background:#fff; border:1px solid var(--line); border-radius:14px;
+            padding:10px 12px; margin-top:8px; cursor:pointer; min-height:56px; }
+  .dayrow .n { flex:0 0 48px; text-align:center; font-weight:700; color:var(--accent); line-height:1.2; }
+  .dayrow .n small { display:block; color:var(--mute); font-weight:400; font-size:.75rem; }
+  .dayrow .tx { flex:1; min-width:0; }
+  .dayrow .tx small { display:block; color:var(--mute); font-size:.8rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .dayrow .w { font-size:.85rem; text-align:right; white-space:nowrap; }
+  .dayrow.today { border:2px solid var(--accent); }
+  .ul { margin:4px 0 0; padding-left:20px; }
+
+  #vInfo h2 { font-size:1.15rem; border-bottom:2px solid var(--ink); padding-bottom:4px; margin-top:22px; }
+  table { border-collapse:collapse; width:100%; background:#fff; font-size:.9rem; }
+  th, td { border:1px solid var(--line); padding:7px 9px; text-align:left; vertical-align:top; }
+  th { background:#eef3f2; }
+  td[data-ph] { width:130px; min-width:110px; padding:5px; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .box h3 { margin:0 0 6px; font-size:1.02rem; }
+  .box ul { margin:0; padding-left:20px; }
+  .stay { font-size:.85rem; color:var(--mute); }
+  #credits { font-size:.8rem; padding-left:20px; overflow-wrap:anywhere; }
+  footer { color:var(--mute); font-size:.8rem; text-align:center; padding:16px 8px; }
+
+  /* tabs */
+  #tabs { position:fixed; left:0; right:0; bottom:0; z-index:2000; display:flex; background:#fff; border-top:1px solid var(--line);
+          padding-bottom:var(--safe); box-shadow:0 -2px 10px rgba(0,0,0,.05); }
+  #tabs button { flex:1; height:var(--tabs); border:0; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center;
+                 gap:2px; font-size:.78rem; color:var(--mute); cursor:pointer; }
+  #tabs button span { font-size:1.3rem; line-height:1; padding:2px 14px; border-radius:12px; }
+  #tabs button.on { color:var(--accent); font-weight:700; }
+  #tabs button.on span { background:var(--accent2); }
+
+  .num-pin { background:var(--accent); color:#fff; border:2px solid #fff; border-radius:50%; width:26px; height:26px; line-height:22px; text-align:center;
+             font-size:12px; font-weight:700; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .num-pin.grey { background:#7b8794; }
+  dialog { border:0; border-radius:14px; padding:12px; max-width:min(94vw, 760px); }
+  dialog::backdrop { background:rgba(0,0,0,.7); }
+  dialog img { display:block; max-width:100%; max-height:70vh; margin:auto; border-radius:8px; }
+  dialog p { margin:8px 0; font-size:.9rem; }
+  dialog button { min-height:44px; padding:4px 20px; border:1px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; }
+  @media (min-width: 761px) { #app { border-left:1px solid var(--line); border-right:1px solid var(--line); } #tabs { max-width:760px; margin:0 auto; } }
+</style>
+</head>
+<body class="locked">
+
+<form id="login">
+  <h1>🔒 福岡．唐津．長崎．由布院之旅</h1>
+  <div class="mute">2026/12/23 – 2027/1/2．請輸入密碼</div>
+  <input type="password" id="pw" autocomplete="current-password" aria-label="密碼" required>
+  <label class="row"><input type="checkbox" id="remember"> 在此裝置記住密碼</label>
+  <button type="submit">登入</button>
+  <p class="err" id="err" role="alert"></p>
+</form>
+
+<div id="app">
+  <nav id="pills" aria-label="選擇日子"></nav>
+  <div id="slim" aria-hidden="true"></div>
+  <section id="vDay">
+    <div id="mapBox">
+      <div id="map" role="region" aria-label="行程地圖"></div>
+    </div>
+    <div id="sheet"><div class="handle"></div><div id="dayHero" role="region" aria-label="當日行程紙雕，按號碼跳至該站"></div><div id="dayBody"></div></div>
+  </section>
+  <section id="vList" class="view"></section>
+  <section id="vInfo" class="view">
+    <div class="card"><h2>🛣️ 路況及天氣警報</h2><div id="roadInfo"></div></div>
+
+  <p class="stay">泊車資料列於每日行程之下，按停車場名稱可開啟地圖導航；收費及車位以現場為準。車程由 OSRM 開源路線引擎按 OpenStreetMap 道路計算，屬路面暢通時間；冬季及年末建議預留多約 30%。</p>
+  <h2>唐津市內推介</h2>
+  <p class="stay">唐津市內多數文化設施 12/29 起休館；12/26（星期六）全部開放。</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>照片</th><th>地點</th><th>看點</th><th>開放（年末）</th></tr>
+    <tr><td data-ph="castle"></td><td>唐津城</td><td>海邊天守閣，可眺望虹之松原</td><td>9:00–17:00（16:40 截止入館）；12/29–31 休館</td></tr>
+    <tr><td data-ph="hikiyama"></td><td>曳山展示場</td><td>唐津祭 14 台巨型曳山花車（現暫設唐津故鄉會館 Arpino 內）</td><td>9:00–17:00；12/29–31 休館</td></tr>
+    <tr><td data-ph="bank"></td><td>舊唐津銀行</td><td>東京站設計者辰野金吾監修的紅磚建築</td><td>12/29–31 休館</td></tr>
+    <tr><td data-ph="takatori"></td><td>舊高取邸</td><td>明治煤礦大亨宅邸，室內能舞台</td><td>逢星期一及 12/29–1/3 休館（12/26 開放）</td></tr>
+    <tr><td data-ph="karatsujinja"></td><td>唐津神社</td><td>唐津祭的神社，就在市中心</td><td>全年開放</td></tr>
+    <tr><td data-ph="niji"></td><td>虹之松原</td><td>日本三大松原，約 4.5 公里松林海岸</td><td>全年開放</td></tr>
+    <tr><td data-ph="kagami"></td><td>鏡山展望台</td><td>俯瞰虹之松原及唐津灣全景</td><td>全年開放；山路結冰時勿上</td></tr>
+    <tr><td data-ph="yaki"></td><td>唐津燒窯元</td><td>中里太郎右衛門陶房、隆太窯等</td><td>各窯元年末休業日不一，待確認</td></tr>
+  </table></div>
+
+  <h2>資料核實（2026-12-16，12/22 補充）</h2>
+  <p class="stay">✅ 已核實　⚠️ 部分核實或有變數　❓ 查不到今年資料，出發前須確認</p>
+  <div style="overflow-x:auto"><table>
+    <tr><th>項目</th><th>結果</th><th>來源</th></tr>
+    <tr><td>博多站聖誕市集</td><td>✅ 11/7–12/25；平日 16:00–23:00，週末 12:00–23:00</td><td><a href="https://www.trvlogue.com/ja/fukuoka-christmas-market-2026">trvlogue</a></td></tr>
+    <tr><td>呼子朝市</td><td>✅ 7:30–12:00，只有元旦休息</td><td><a href="https://rurubu.jp/andmore/spot/80038801">るるぶ</a></td></tr>
+    <tr><td>呼子「河太郎」活烏賊</td><td>✅ 12/28 至 1/4 休業，12/26（六）照常；土日 10:00 開店。冬季風浪大時或沒有活烏賊，出發前致電 0955-82-3208</td><td><a href="https://x.com/kawatarou_ybk">官方 X</a>、<a href="https://www.kawataro.jp/yobuko/">官網</a></td></tr>
+    <tr><td>七ツ釜遊覽船</td><td>⚠️ 海面不佳即停航，12–3 月另設休息日</td><td><a href="https://www.navitime.co.jp/category/0707008/41202/">NAVITIME</a></td></tr>
+    <tr><td>唐津城</td><td>✅ 12/29–31 休館；9:00–17:00，16:40 截止入館</td><td><a href="https://www.airtrip.jp/travel-column/21934">AirTrip</a></td></tr>
+    <tr><td>曳山展示場</td><td>✅ 9:00–17:00，12/29–31 休館（現暫設唐津故鄉會館 Arpino）</td><td><a href="https://rurubu.jp/andmore/spot/80038830">るるぶ</a></td></tr>
+    <tr><td>舊唐津銀行／舊高取邸</td><td>✅ 銀行 12/29–31 休館；高取邸逢星期一及 12/29–1/3 休館</td><td><a href="https://www.navitime.co.jp/category/0705004/41202/">NAVITIME</a></td></tr>
+    <tr><td>機場國際線交通</td><td>✅ 博多巴士總站乘西鐵巴士約 20 分鐘（上車位置現場再確認）；或地鐵到國內線轉免費接駁巴士約 15 分鐘</td><td><a href="https://www.gltjp.com/ja/article/item/21073/">GLTJ</a></td></tr>
+    <tr><td>元旦購物</td><td>⚠️ 博多運河城往年元旦初賣；AMU 博多往年 1/2 才初賣</td><td><a href="https://www.fukuoka-now.com/en/guides/fukuoka-hatsu-uri-and-fukubukuro-guide/">Fukuoka Now</a></td></tr>
+    <tr><td>九州陶磁文化館（有田）</td><td>✅ 逢星期一及 12/29–1/3 休館</td><td><a href="https://saga-museum.jp/ceramic/docs/kyushuceramic_schedule2026.pdf">官方年度日程</a></td></tr>
+    <tr><td>武雄溫泉元湯／武雄市圖書館</td><td>✅ 元湯 6:30–24:00，年末照常；圖書館全年開放（歷史資料館 12/28–1/3 休館）</td><td><a href="https://www.yukoyuko.net/onsen/spot/h0000637">ゆこゆこ</a>、<a href="https://www.museum.or.jp/museum/11488">博物館情報</a></td></tr>
+    <tr><td>金鱗湖晨霧</td><td>⚠️ 10–2 月清晨 5–8 時最常見，晴朗及溫差大時才明顯，並非每天都有</td><td><a href="https://www.jeepe.jp/ja/articles/kinrin-ko-lake-1456">jeepe</a></td></tr>
+    <tr><td>櫛田神社跨年</td><td>✅ 年末年始境內通宵開放，元旦 0:00 歲旦祭</td><td><a href="https://banzokubiology.com/kushida-shrine-newyear-crowd/">banzokubiology</a></td></tr>
+    <tr><td>BOSS E・ZO FUKUOKA</td><td>⚠️ 往年 12/31 及元旦照常營業（12/31 縮短），今年時間未公布</td><td><a href="https://e-zofukuoka.com/en/news/info/202112074563">官網（往年）</a></td></tr>
+    <tr><td>吉野ヶ里歷史公園</td><td>✅ 9:00–17:00，成人 ¥460；休園日只有 12/31、1 月第 3 個星期一及翌日，即 12/30 開園</td><td><a href="https://www.yoshinogari.jp/information/use/">官網</a></td></tr>
+    <tr><td>長崎原爆資料館</td><td>✅ 12/29–31 休館，12 月 8:30–17:30（17:00 截止入館）。⚠️ 正更新展示，至 2027 年 3 月部分展區停用</td><td><a href="https://nabmuseum.jp/">官網</a>、<a href="https://travel.ava-intel.com/feature/domestic/nagasaki/nagasaki-atomic-guide/">參觀指南</a></td></tr>
+    <tr><td>哥拉巴園</td><td>✅ 11/1–12/31 為 8:00–20:00（19:40 截止入園），成人 ¥1,300</td><td><a href="https://glover-garden.jp/guide/">官網</a></td></tr>
+    <tr><td>大浦天主堂</td><td>⚠️ 11–2 月 8:30–17:30（17:00 截止入場），成人 ¥1,000；教會活動期間或休館，年末安排未見公布</td><td><a href="https://oura-church.jp/guide/">官網</a></td></tr>
+    <tr><td>稻佐山纜車及斜坡車</td><td>✅ 官網列明年末年始照常；9:00–22:00，強風停運。山頂停車場 12/28 可直接駛入；12/27 及 12/29–31 的 18:00–22:00 不准私家車進入</td><td><a href="https://inasayama.info/qa/">官網</a>、<a href="https://inasayama.info/wp-content/uploads/car.pdf">規制日曆</a></td></tr>
+    <tr><td>香港國際駕駛許可證</td><td>✅ 日本接受（日內瓦公約格式）</td><td><a href="https://www.japan.travel/hk/plan/getting-around/cars/">日本國家旅遊局</a></td></tr>
+    <tr><td>Budget 博多祇園店</td><td>✅ 8:00–20:00，年中無休；普通輪胎，不借雪鏈；ETC 卡另借（數量有限）；不售 KEP 高速周遊券</td><td><a href="https://skyticket.jp/rentacar/company/budget/hakatagion/">Skyticket 店舖頁</a>、<a href="https://www.budgetrentacar.co.jp/en/guide/">Budget</a>、<a href="https://www.w-nexco.co.jp/_pdf/global/kep/budget.pdf">NEXCO 西日本</a></td></tr>
+    <tr><td>JR 特急 Yufu 時刻</td><td>✅ 12/30 博多 12:14 → 由布院 14:39；12/31 由布院 14:15 → 博多 16:31（2026 年 10 月時刻表）</td><td><a href="https://jr-group.jp/yufu-timetable/">JR 時刻表</a></td></tr>
+    <tr><td>積雪路面與普通輪胎</td><td>⚠️ 積雪或結冰路面使用普通輪胎可被罰款；發出冬季輪胎規制時，高速公路不准普通輪胎駛入</td><td>JAF Mate、NEXCO</td></tr>
+    <tr><td>訪日旅客熱線</td><td>✅ 050-3816-2787，24 小時，設中文</td><td><a href="https://www.japan.travel/en/plan/hotline/">JNTO</a></td></tr>
+  </table></div>
+
+  <h2>出發前準備</h2>
+  <div class="cols">
+    <div class="box"><h3>🚗 自駕（12/26–12/30）</h3><ul>
+      <li>國際駕駛許可證正本＋香港駕駛執照正本＋護照＋信用卡；兩人都駕駛便兩人都要帶</li>
+      <li>日本與香港同樣靠左行車</li>
+      <li>租車是<strong>普通輪胎</strong>，店舖不借雪鏈：每日出發前看天氣及路況，路面有雪或結冰便不駕車，改乘 JR</li>
+      <li>取車時借 ETC 卡，還車時按實際路費付款；借不到便走「一般」收費亭，切勿駛入紫色 ETC 專用線</li>
+      <li>還車前入滿油並保留收據</li>
+    </ul></div>
+    <div class="box"><h3>🎍 年末年始</h3><ul>
+      <li>12/31 至 1/3 不少餐廳及景點休息或縮短營業時間；除夕及元旦晚餐宜預約</li>
+      <li>唐津城 12/29–31 休館；長崎原爆資料館 12/29–31 休館；九州陶磁文化館逢星期一及 12/29–1/3 休館</li>
+      <li>呼子「河太郎」12/28 起休業</li>
+      <li>1/1 起百貨公司及商場有初賣及福袋</li>
+    </ul></div>
+    <div class="box"><h3>📝 出發前</h3><ul>
+      <li>按確認信指示換領 12/30、12/31 的 JR 車票（宜 12/25 前在博多站辦妥）</li>
+      <li>通知各旅館預計到達時間，並確認晚餐時間及停車安排</li>
+      <li>問由布院旅館可否寄存行李、車站接送；問 12/31 入住的福岡酒店可否提早寄存行李</li>
+      <li>12/25 晚及每日早上查看天氣預報</li>
+      <li>旅遊保險；電話卡</li>
+    </ul></div>
+    <div class="box"><h3>☎️ 緊急聯絡</h3><ul>
+      <li>警察 110．救護車及消防 119</li>
+      <li>日本觀光局訪日旅客熱線 050-3816-2787（24 小時，設中文）</li>
+      <li>入境處 1868 求助熱線（香港）</li>
+    </ul></div>
+  </div>
+
+  <h2>照片來源</h2>
+  <p class="stay">照片只供參考，季節及現況或有不同。全部取自 Wikimedia Commons，按各自授權使用（顯示時裁切）。</p>
+  <details><summary>顯示作者及授權</summary><ul id="credits"></ul></details>
+
+    <footer><a href="#" id="logout">登出</a>．地圖 © OpenStreetMap 貢獻者．路線 © OSRM．天氣 © Open-Meteo．景點及停車場位置為約數，實際以導航為準</footer>
+  </section>
+</div>
+
+<nav id="tabs" aria-label="分頁">
+  <button data-tab="today"><span>📍</span>今日</button>
+  <button data-tab="list"><span>🗓️</span>行程</button>
+  <button data-tab="map"><span>🗺️</span>地圖</button>
+  <button data-tab="info"><span>ℹ️</span>資訊</button>
+</nav>
+
+<dialog id="lb" aria-label="照片"><img alt=""><p></p><button autofocus>關閉</button></dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = m => m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分`;
+const T0 = Date.UTC(2026, 11, 23);                                  // Day 1 = 2026-12-23 (Japan date)
+const isoOf = n => new Date(T0 + (n - 1) * 864e5).toISOString().slice(0, 10);
+const jstNow = () => new Date(Date.now() + 9 * 36e5);                 // read with getUTC* = Japan clock
+const todayDay = () => { const n = Math.floor((jstNow() - T0) / 864e5) + 1; return n >= 1 && n <= 11 ? n : null; };
+const nowMin = () => jstNow().getUTCHours() * 60 + jstNow().getUTCMinutes();
+// Weather place per day (overnight / main area); driving days also check every stop on the route for snow / ice
+const WX = { 1: 'hotel', 2: 'hotel', 3: 'hotel', 4: 'karatsuH', 5: 'ngsH', 6: 'ngsH', 7: 'takeo', 8: 'yufuin', 9: 'yufuin', 10: 'hotel', 11: 'hotel' };
+const WXNAME = { hotel: '福岡', karatsuH: '唐津', ngsH: '長崎', takeo: '武雄', yufuin: '由布院' };
+const WX_TTL = 30 * 6e4;
+const ROAD = [
+  ['高速公路路況', 'NEXCO 西日本', 'https://ihighway.jp/'],
+  ['道路交通情報', 'JARTIC', 'https://www.jartic.or.jp/'],
+  ['地圖路況', 'Google 地圖', 'https://www.google.com/maps/@33.35,130.2,9z/data=!5m1!1e1'],
+  ['天氣警報', '日本氣象廳', 'https://www.jma.go.jp/bosai/warning/'],
+  ['逐小時預報', 'tenki.jp', 'https://tenki.jp/'],
+  ['訪日旅客熱線', '24 小時中文', 'tel:05038162787'],
+];
+
+// The map is optional: if the Leaflet CDN fails (offline), the text itinerary still works.
+let map = null, layer = null;
+if (window.L) {
+  map = L.map('map', { zoomControl: false });
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(document.getElementById('map'));
+} else {
+  const fallback = document.getElementById('map');
+  fallback.classList.add('offline');
+  fallback.textContent = '地圖未能載入（離線）';
+}
+
+let DATA, plan, cur = 1, tab = 'today', WXD = null, wxState = 'loading', shownToday = todayDay();
+
+/* ---------- day opener: papercraft scene of the day's stops (three.js loaded once, then cached) ---------- */
+const dayHero = document.getElementById('dayHero');
+let paperView, paperLoading = null;
+
+function revealStop(key) {
+  const row = [...document.querySelectorAll('#sheet ul.stops li')].find(li => li.dataset.key === key);
+  if (!row) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  row.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+  row.classList.add('paper-picked');
+  setTimeout(() => row.classList.remove('paper-picked'), 1800);
+}
+function paperFailed() {
+  paperView?.dispose(); paperView = null;
+  dayHero.replaceChildren(); dayHero.classList.add('off');
+}
+function pausePaper() { paperView?.setActive(false); }
+async function syncPaperDay() {
+  if (dayHero.classList.contains('off')) return;
+  try {
+    if (!paperView) {
+      if (!paperLoading) paperLoading = import('./paper/paper.js');
+      const { createPaper } = await paperLoading;
+      if (tab !== 'today' && tab !== 'day') return;
+      if (!paperView) paperView = createPaper(dayHero, revealStop, paperFailed, { tapOnly: true });
+    }
+    paperView.setDay(plan.days[cur - 1], DATA.places);
+    paperView.setActive(true);
+  } catch { paperFailed(); }
+}
+
+/* ---------- login (encrypted file cached in localStorage so the page opens offline; plaintext stays in memory) ---------- */
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function getEnc() {
+  try {
+    const r = await fetch('data.enc.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status);
+    const t = await r.text(); localStorage.setItem('tripEnc', t); return JSON.parse(t);
+  } catch (e) {
+    const t = localStorage.getItem('tripEnc'); if (t) return JSON.parse(t);
+    throw Object.assign(new Error('offline'), { offline: true });
+  }
+}
+async function decrypt(pw) {
+  const e = await getEnc();
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(e.salt), iterations: e.iter, hash: 'SHA-256' },
+                                            base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(e.iv) }, key, b64(e.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+// returns 'ok' | 'bad' (wrong password: GCM tag check fails) | 'offline'
+async function unlock(pw, remember) {
+  let d;
+  try { d = await decrypt(pw); } catch (e) { return e.offline ? 'offline' : 'bad'; }
+  if (remember) try { localStorage.setItem('tripPw', pw); } catch {}             // private browsing: just don't remember
+  document.body.classList.remove('locked');
+  start(d);
+  return 'ok';
+}
+document.getElementById('login').onsubmit = async e => {
+  e.preventDefault();
+  const err = document.getElementById('err'); err.textContent = '解密中…';
+  const r = await unlock(document.getElementById('pw').value, document.getElementById('remember').checked);
+  if (r !== 'ok') err.textContent = r === 'offline' ? '未能連線，請稍後再試' : '密碼不正確';
+};
+const saved = localStorage.getItem('tripPw');
+if (saved) unlock(saved, false).then(r => {
+  if (r === 'bad') localStorage.removeItem('tripPw');      // only forget the password when it is really wrong
+  if (r === 'offline') document.getElementById('err').textContent = '未能連線，請稍後再試';
+});
+document.getElementById('logout').onclick = e => { e.preventDefault(); localStorage.removeItem('tripPw'); location.reload(); };
+
+function start(d) {
+  DATA = d; plan = d.plans[0];
+  buildPhotos(); buildPills(); buildList(); buildRoad();
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
+  cur = todayDay() || 1;
+  go('today');
+  loadWeather();
+  setInterval(tick, 60e3);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tick());
+  window.addEventListener('pageshow', tick);
+  window.addEventListener('online', () => loadWeather(true));
+}
+
+// Every minute and when the phone comes back to the page: roll the day over, refresh "next", refresh stale weather.
+function tick() {
+  if (!plan) return;
+  const t = todayDay();
+  if (t !== shownToday) { shownToday = t; buildPills(); buildList(); if (tab === 'today') return go('today'); }
+  if (tab === 'today' || tab === 'day') { const y = window.scrollY; renderDay(); window.scrollTo(0, y); }
+  if (!WXD || Date.now() - WXD.at > WX_TTL) loadWeather();
+}
+
+/* ---------- navigation ---------- */
+function go(t, day) {
+  tab = t;
+  if (t === 'today') cur = todayDay() || cur;
+  if (day) { cur = day; tab = 'day'; }
+  document.body.className = { list: 'v-list', info: 'v-info', map: 'mapmode' }[tab] || '';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'day' ? (cur === todayDay() ? 'today' : 'list') : tab)));
+  document.querySelectorAll('.pill').forEach(p => p.classList.toggle('on', tab !== 'map' && +p.dataset.day === cur));
+  if (tab === 'today' || tab === 'day') { renderDay(); syncPaperDay(); }
+  else pausePaper();
+  if (tab === 'list') buildList();
+  window.scrollTo(0, 0);
+  syncSlim();
+  if (map) setTimeout(() => { map.invalidateSize(); draw(); }, 0);
+  document.querySelector('.pill.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+function buildPills() {
+  const nav = document.getElementById('pills'); nav.replaceChildren();
+  plan.days.forEach(d => {
+    const p = $('button', 'pill' + (d.day === todayDay() ? ' today' : '') + (d.day === cur && tab !== 'map' ? ' on' : '')); p.dataset.day = d.day;
+    p.append($('b', null, `Day ${d.day}`), $('small', null, d.date.replace(/（.）/, '')));
+    p.onclick = () => go('day', d.day);
+    nav.append(p);
+  });
+}
+
+/* ---------- day view ---------- */
+const MAIN = new Set(['早', '午', '晚']);
+const STAYKEYS = new Set(['gion', 'hotel', 'karatsuH', 'ngsH', 'yufuin']);   // car rental / lodging: not sights
+const TAGNAME = { 交: '交通', 食: '食物推介', 注: '注意' };
+// All clock times in a row that starts with a time ("約 21:30 …", "10:45 入油 → 11:15 還車"), in Japan minutes.
+function timesOf(txt) {
+  if (!/^(?:可選：|建議：|約\s*)?\d{1,2}:\d{2}/.test(txt)) return [];
+  const ts = [...txt.matchAll(/(\d{1,2}):(\d{2})/g)].map(m => +m[1] * 60 + +m[2]);
+  if (txt.includes('香港起飛')) return ts.map(m => m + 60);            // HK / Taipei times (UTC+8)
+  return ts;
+}
+const navUrl = (lat, lon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+const searchUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+
+function renderDay() {
+  const d = plan.days[cur - 1], body = document.getElementById('dayBody'); body.replaceChildren();
+  const hd = $('div', 'dhd'), l = $('div');
+  l.append($('h1', null, d.title), $('span', d.legs ? 'badge drive' : 'badge', d.legs ? '🚗 自駕日' : '🚆 公共交通'));
+  hd.append(l, $('div', 'date', `Day ${d.day}．${d.date}`));
+  body.append(hd);
+  const sp = $('div', 'spots');
+  [...new Set(d.route || d.pins)].filter(k => !STAYKEYS.has(k)).forEach(k => sp.append($('span', null, DATA.places[k].name.replace(/（.*?）/g, ''))));
+  if (sp.children.length) body.append(sp);
+  document.getElementById('slim').textContent = `Day ${d.day}．${d.date.replace(/（.）/, '')}．${d.title}`;
+
+  const wx = $('div', 'card'); wx.id = 'wxCard'; body.append(wx); renderWeather();
+
+  // "next": the first timed row with a time still ahead (Japan time), only on the actual day
+  const rows = d.sched, isToday = cur === todayDay(), now = nowMin();
+  let curIdx = -1, nextIdx = -1, target = null;
+  if (isToday) rows.forEach(([s, t], i) => {
+    const ts = timesOf(t); if (!MAIN.has(s) || !ts.length) return;
+    const ahead = ts.find(m => m > now);
+    if (ahead == null) curIdx = i; else if (nextIdx < 0) { nextIdx = i; target = ahead; if (ts[0] <= now) curIdx = i; }
+  });
+  if (isToday && nextIdx >= 0) {
+    const c = $('div', 'card next'), left = target - now;
+    c.append($('div', 'lab', `下一項．還有 ${left >= 60 ? fmt(left) : left + ' 分鐘'}`), $('div', 'big', rows[nextIdx][1]));
+    body.append(c);
+  }
+  const tl = $('ol', 'tl'), card = $('div', 'card'); card.append($('h2', null, '全日行程'));
+  rows.forEach(([s, t], i) => {
+    const li = $('li'); li.append($('span', 'dot'));
+    if (MAIN.has(s)) {
+      const m = $('div', 'main'); m.append($('span', 'tag t-' + s, s), t); li.append(m);
+      if (i === nextIdx) li.classList.add('nextrow');
+    } else {
+      li.classList.add('sub-row');
+      const b = $('div', 'sub t-' + s); b.append($('span', 'tag', TAGNAME[s] || s), t); li.append(b);
+    }
+    if (isToday && i < Math.min(curIdx, nextIdx < 0 ? Infinity : nextIdx)) li.classList.add('past');
+    tl.append(li);
+  });
+  if (d.stay && d.stay !== '—') { const li = $('li', 'stayrow'); li.append($('span', 'dot'), $('div', 'main', `🏨 今晚：${d.stay}`)); tl.append(li); }
+  card.append(tl); body.append(card);
+
+  // stops with navigation (car parks on driving days)
+  const keys = [...new Set(d.route || d.pins)];
+  const sc = $('div', 'card'); sc.append($('h2', null, d.route ? '🅿️ 停車點及導航' : '📍 地點及導航'));
+  const ul = $('ul', 'stops');
+  const legOf = (a, b) => (d.legs || []).find(x => x.from === a && x.to === b);   // only true neighbours, else no chip
+  keys.forEach((k, i) => {
+    const p = DATA.places[k], pk = DATA.parking[k], li = $('li');
+    li.dataset.key = k;
+    const tx = $('div', 'tx'); tx.append($('strong', null, p.name));
+    if (pk) tx.append($('small', null, `${pk.name}．${pk.info}`));
+    const lg = i && legOf(keys[i - 1], k);
+    if (lg) tx.append($('span', 'leg', `🚗 上一站駕車約 ${fmt(lg.min)}．${lg.km} km`));
+    const a = link('導航', pk && pk.map ? searchUrl(pk.map) : navUrl(p.lat, p.lon), 'btn');
+    li.append($('span', 'n' + (d.route ? '' : ' g'), i + 1), tx, a); ul.append(li);
+  });
+  sc.append(ul);
+  if (d.legs) {
+    const lg = $('div', 'legs'); let km = 0, min = 0;
+    d.legs.forEach(x => { km += x.km; min += x.min; const r = $('div'); r.append($('span', null, `${DATA.places[x.from].name} → ${DATA.places[x.to].name}`), $('span', null, `${x.km} km．${fmt(x.min)}`)); lg.append(r); });
+    const t = $('div', 'tot'); t.append($('span', null, '車程合共'), $('span', null, `${km} km．${fmt(min)}（宜預留 ${fmt(Math.round(min * 1.3 / 5) * 5)}）`));
+    lg.append(t); sc.append(lg);
+  }
+  body.append(sc);
+
+  if (d.stay && d.stay !== '—') {
+    const h = $('div', 'card'), r = $('div', 'hotel');
+    r.append($('span', null, '🏨'), $('div', 'tx', d.stay), link('導航', searchUrl(d.stay.replace(/（.*?）/g, ' ')), 'btn pri'));
+    h.append($('h2', null, '今晚住宿'), r); body.append(h);
+  }
+  if (d.legs) {
+    const r = $('div', 'card'); r.append($('h2', null, '🛣️ 出發前看路況'), roadGrid(3)); body.append(r);
+  }
+  if (d.photos.length) {
+    const g = $('div', 'photos'); d.photos.forEach(k => g.append(photo(k)));
+    const c = $('div', 'card'); c.append($('h2', null, '景點照片'), g); body.append(c);
+  }
+  const nav = $('div', 'daynav');
+  [[cur - 1, '‹ 上一日', ''], [cur + 1, '下一日', ' ›']].forEach(([n, t, arrow]) => {
+    const b = $('button', 'btn', (n >= 1 && n <= 11 ? `${t}（Day ${n}）` : t.replace(/^‹ /, '')) + arrow); b.type = 'button'; b.disabled = n < 1 || n > 11;
+    if (b.disabled) b.style.opacity = .4; else b.onclick = () => go('day', n);
+    nav.append(b);
+  });
+  body.append(nav, $('div', 'mute swipehint', '左右掃動可切換日子'));
+}
+
+/* ---------- swipe between days; slim title bar once the day header scrolls away ---------- */
+{
+  let sx = null, sy = 0;
+  const sheet = document.getElementById('sheet');
+  sheet.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    sx = e.touches.length === 1 && !e.target.closest('.hours, table, .photos, dialog') && t.clientX > 24 && t.clientX < innerWidth - 24 ? t.clientX : null; sy = t.clientY;
+  }, { passive: true });
+  // once a gesture starts vertical it can never become a day swipe
+  sheet.addEventListener('touchmove', e => {
+    if (sx == null) return; const t = e.touches[0], dx = Math.abs(t.clientX - sx), dy = Math.abs(t.clientY - sy);
+    if (dy > 12 && dy > dx) sx = null;
+  }, { passive: true });
+  sheet.addEventListener('touchcancel', () => { sx = null; }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const n = cur + (dx < 0 ? 1 : -1); if (n >= 1 && n <= 11) go('day', n);
+  }, { passive: true });
+  const pills = document.getElementById('pills');
+  new ResizeObserver(() => { document.documentElement.style.setProperty('--pills', pills.offsetHeight + 'px'); syncSlim(); }).observe(pills);
+  addEventListener('scroll', syncSlim, { passive: true });
+}
+function syncSlim() {
+  const hd = document.querySelector('#dayBody .dhd'), pills = document.getElementById('pills');
+  document.getElementById('slim').classList.toggle('show', !!hd && (tab === 'today' || tab === 'day') && hd.getBoundingClientRect().bottom < pills.offsetHeight);
+}
+
+/* ---------- weather (Open-Meteo, no key; cached for offline) ---------- */
+const ICE = new Set([56, 57, 66, 67]);
+const WMO = c => c === 0 ? ['☀️', '晴'] : c <= 2 ? ['🌤️', '大致晴'] : c === 3 ? ['☁️', '陰'] : c <= 48 ? ['🌫️', '霧'] : ICE.has(c) ? ['🧊', '凍雨'] : c <= 57 ? ['🌦️', '毛毛雨']
+  : c <= 67 ? ['🌧️', '雨'] : c <= 77 ? ['❄️', '雪'] : c <= 82 ? ['🌦️', '驟雨'] : c <= 86 ? ['🌨️', '陣雪'] : ['⛈️', '雷暴'];
+const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+const wxKeys = () => [...new Set([...Object.values(WX), ...plan.days.filter(d => d.legs).flatMap(d => d.route)])];
+const placeName = k => WXNAME[k] || DATA.places[k].name.replace(/（.*?）/g, '');
+
+async function loadWeather(force) {
+  if (!WXD) { try { WXD = JSON.parse(localStorage.getItem('tripWx')); } catch { WXD = null; } }
+  if (WXD && !WXD.by) WXD = null;                                    // old cache format
+  if (!force && WXD && Date.now() - WXD.at < WX_TTL) { wxState = 'ready'; return redrawWx(); }
+  const keys = wxKeys();
+  const url = 'https://api.open-meteo.com/v1/forecast?timezone=Asia%2FTokyo&forecast_days=12'
+    + '&latitude=' + keys.map(k => DATA.places[k].lat).join(',') + '&longitude=' + keys.map(k => DATA.places[k].lon).join(',')
+    + '&current=temperature_2m,weather_code'
+    + '&hourly=temperature_2m,weather_code,precipitation_probability'
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,sunset';
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    WXD = { at: Date.now(), by: Object.fromEntries(keys.map((k, i) => [k, j[i]])) };
+    localStorage.setItem('tripWx', JSON.stringify(WXD));
+    wxState = 'ready';
+  } catch { wxState = WXD ? 'stale' : 'error'; }
+  redrawWx();
+}
+function redrawWx() { renderWeather(); if (tab === 'list') buildList(); }
+
+function wxAt(key, day) {
+  const w = WXD && WXD.by[key]; if (!w) return null;
+  const i = w.daily.time.indexOf(isoOf(day)); return i < 0 ? null : { w, i };
+}
+const wxFor = day => wxAt(WX[day], day);
+// snow or freezing rain for one place on one day (daily summary plus any hour of that day)
+function hazard(key, day) {
+  const x = wxAt(key, day); if (!x) return null;
+  const { w, i } = x, iso = isoOf(day), D = w.daily;
+  const hours = w.hourly.time.map((t, k) => t.startsWith(iso) ? w.hourly.weather_code[k] : null).filter(c => c != null);
+  const ice = ICE.has(D.weather_code[i]) || hours.some(c => ICE.has(c));
+  const snow = D.snowfall_sum[i] > 0 || isSnow(D.weather_code[i]) || hours.some(isSnow);
+  return snow || ice ? { snow, ice, cm: D.snowfall_sum[i] } : null;
+}
+// driving days: every stop on the route; other days: the day's weather place
+function dayHazards(n) {
+  const d = plan.days[n - 1], keys = d.legs ? [...new Set(d.route)] : [WX[n]];
+  return keys.map(k => [k, hazard(k, n)]).filter(([, h]) => h);
+}
+const dayLabel = n => (n === todayDay() ? '今日' : n === todayDay() + 1 ? '明日' : '') + plan.days[n - 1].date;
+
+function renderWeather() {
+  const box = document.getElementById('wxCard'); if (!box || !(tab === 'today' || tab === 'day')) return;
+  box.replaceChildren();
+  const x = wxFor(cur), place = WXNAME[WX[cur]];
+  if (!x) {
+    box.append($('div', 'mute', wxState === 'loading' ? '天氣載入中…' : wxState === 'error' ? '暫時未能取得天氣' : `${place}：預報未提供（臨近才有）`));
+    if (wxState === 'error') { const b = $('button', 'btn', '重試'); b.style.marginTop = '8px'; b.onclick = () => { wxState = 'loading'; renderWeather(); loadWeather(true); }; box.append(b); }
+    return;
+  }
+  const { w, i } = x, D = w.daily, H = w.hourly, iso = isoOf(cur), isToday = cur === todayDay(), nowH = jstNow().getUTCHours();
+  // "now" uses the observed value only if it is fresh, otherwise this hour's forecast
+  const fresh = isToday && w.current && Date.now() - WXD.at < 3 * 36e5;
+  const hi = H.time.indexOf(`${iso}T${String(nowH).padStart(2, '0')}:00`);
+  const nowT = fresh ? w.current.temperature_2m : isToday && hi >= 0 ? H.temperature_2m[hi] : null;
+  const code = fresh ? w.current.weather_code : isToday && hi >= 0 ? H.weather_code[hi] : D.weather_code[i];
+  const [ico, txt] = WMO(code);
+  const top = $('div', 'wx-top'), t = $('div', 'wx-t');
+  t.append(nowT != null ? `${Math.round(nowT)}°` : `${Math.round(D.temperature_2m_max[i])}°`, $('small', null, `${place}．${txt}${nowT != null ? '' : '（全日）'}`));
+  const side = $('div', 'wx-side');
+  side.append($('div', null, `↑${Math.round(D.temperature_2m_max[i])}°  ↓${Math.round(D.temperature_2m_min[i])}°`),
+              $('div', null, `💧 降雨機會 ${D.precipitation_probability_max[i] ?? '–'}%`),
+              $('div', null, `🌇 日落 ${D.sunset[i].slice(11)}`));
+  top.append($('div', 'wx-ico', ico), t, side); box.append(top);
+  const hs = $('div', 'hours');
+  H.time.forEach((tm, k) => {
+    if (!tm.startsWith(iso)) return; const h = +tm.slice(11, 13); if (h < 6 || h > 23) return;
+    const c = $('div', 'hr' + (isToday && h === nowH ? ' now' : ''));
+    c.append($('div', null, `${h}時`), $('span', 'i', WMO(H.weather_code[k])[0]), $('b', null, `${Math.round(H.temperature_2m[k])}°`),
+             $('span', 'p', H.precipitation_probability[k] ? `${H.precipitation_probability[k]}%` : ''));
+    hs.append(c);
+  });
+  box.append(hs);
+  // snow / freezing-rain warning for this day and the next (driving days check every stop)
+  [cur, cur + 1].filter(n => n <= 11).forEach(n => {
+    const hz = dayHazards(n); if (!hz.length) return;
+    const drive = !!plan.days[n - 1].legs, ice = hz.some(([, h]) => h.ice), snow = hz.some(([, h]) => h.snow);
+    const where = hz.map(([k, h]) => placeName(k) + (h.cm ? `（約 ${Math.max(1, Math.round(h.cm))} cm）` : '')).join('、');
+    box.append($('div', 'warn snow', `${ice ? '🧊' : '❄️'} ${dayLabel(n)} ${where}預報${snow ? '有雪' : ''}${snow && ice ? '及' : ''}${ice ? '凍雨，路面或結冰' : ''}`
+      + (drive ? '：租車是普通輪胎，路面有雪或結冰便不駕車，出發前看路況' : '')));
+  });
+  const at = new Date(WXD.at + 9 * 36e5).toISOString();
+  box.append($('div', 'mute', `天氣：Open-Meteo．更新於 ${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11, 16)}（日本時間）${wxState === 'stale' ? '．未能連線，顯示上次資料' : ''}`));
+}
+
+/* ---------- list view ---------- */
+function buildList() {
+  const v = document.getElementById('vList'); if (!v || !plan) return; v.replaceChildren();
+  const trip = $('div', 'trip');
+  trip.append($('h1', null, '福岡．唐津．長崎．由布院之旅'), $('div', 'mute', '2026/12/23 – 2027/1/2．11 日 10 晚'));
+  const ch = $('div', 'chips');
+  ['✈️ 12/23 晚上抵達．1/2 中午回程', '🚗 自駕 12/26–12/30（博多祇園取還車）', '🚆 JR 特急 Yufu 12/30、12/31'].forEach(t => ch.append($('span', 'chip', t)));
+  trip.append(ch); v.append(trip);
+  plan.days.forEach(d => {
+    const b = $('button', 'dayrow' + (d.day === todayDay() ? ' today' : ''));
+    const n = $('div', 'n'); n.append(`Day ${d.day}`, $('small', null, d.date));
+    const tx = $('div', 'tx'); tx.append($('strong', null, d.title), $('small', null, `${d.legs ? '🚗 ' : ''}🏨 ${d.stay}`));
+    const w = $('div', 'w'), x = wxFor(d.day);
+    if (x) {
+      const D = x.w.daily; w.append(`${WMO(D.weather_code[x.i])[0]} ${Math.round(D.temperature_2m_max[x.i])}°/${Math.round(D.temperature_2m_min[x.i])}°`);
+      const hz = dayHazards(d.day); if (hz.length) w.append($('div', null, hz.some(([, h]) => h.snow) ? '❄️ 有雪' : '🧊 凍雨'));
+    }
+    b.append(n, tx, w); b.onclick = () => go('day', d.day); v.append(b);
+  });
+  const s = $('div', 'card'); s.append($('h2', null, plan.name), $('div', null, plan.summary));
+  [['已預訂', plan.pros], ['留意', plan.cons]].forEach(([h, arr]) => { s.append($('strong', null, h)); const ul = $('ul', 'ul'); arr.forEach(t => ul.append($('li', null, t))); s.append(ul); });
+  v.append(s);
+}
+
+function roadGrid(n) { const g = $('div', 'grid3'); ROAD.slice(0, n).forEach(([a, b, u]) => { const x = link('', u, 'btn'); x.append(a, $('small', null, b)); g.append(x); }); return g; }
+function buildRoad() {
+  const r = document.getElementById('roadInfo'); r.replaceChildren(roadGrid(ROAD.length));
+  r.append($('p', 'stay', '揸車日出發前一晚及當日早上，先看 NEXCO 西日本（高速公路封路、冬季輪胎規制）及氣象廳有沒有大雪注意報；塞車看 Google 地圖路況。'));
+}
+
+/* ---------- map ---------- */
+function pin(key, label, grey) {
+  const p = DATA.places[key];
+  const m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<div class="num-pin${grey ? ' grey' : ''}">${label}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) });
+  const pop = $('div'); pop.append($('strong', null, p.name), $('br'), link('Google 地圖導航', navUrl(p.lat, p.lon)));
+  return m.bindPopup(pop).bindTooltip(p.name);
+}
+function draw() {
+  if (!plan || !map) return;
+  layer.clearLayers();
+  const all = tab === 'map', bounds = [];
+  plan.days.forEach(day => {
+    const on = all || day.day === cur;
+    if (day.geometry) {
+      L.polyline(day.geometry, { color: plan.color || '#0f766e', weight: on ? 5 : 2, opacity: on ? .9 : .2 }).addTo(layer).bindTooltip(`Day ${day.day}：${day.title}`);
+      if (on) bounds.push(...day.geometry);
+    }
+    if (!on) return;
+    [...new Set(day.route || day.pins)].forEach((k, i) => { pin(k, all ? day.day : i + 1, !day.route).addTo(layer); const p = DATA.places[k]; bounds.push([p.lat, p.lon]); });
+  });
+  if (bounds.length) map.fitBounds(bounds, { paddingTopLeft: [30, 30], paddingBottomRight: [30, all ? 30 : 40], maxZoom: 14 });
+}
+
+/* ---------- photos ---------- */
+const lb = document.getElementById('lb');
+lb.onclick = e => { if (e.target === lb || e.target.tagName === 'BUTTON') lb.close(); };
+function link(text, href, cls) { const a = $('a', cls, text); a.href = href; if (!href.startsWith('tel:')) { a.target = '_blank'; a.rel = 'noopener'; } return a; }
+const credit = p => link(`${p.artist}／${p.license}`, p.page);
+function photo(key) {
+  const p = DATA.photos[key], b = $('button', 'ph'); b.type = 'button';
+  const im = $('img'); im.loading = 'lazy'; im.src = `img/${key}.jpg`; im.alt = '';
+  b.append(im, $('span', null, p.name));
+  b.onclick = () => { const big = lb.querySelector('img'); big.src = im.src; big.alt = p.name; lb.querySelector('p').replaceChildren(p.name + '．照片：', credit(p)); lb.showModal(); };
+  return b;
+}
+function buildPhotos() {
+  document.querySelectorAll('td[data-ph]').forEach(td => td.append(photo(td.dataset.ph)));
+  const ul = document.getElementById('credits');
+  Object.values(DATA.photos).forEach(p => { const li = $('li', null, p.name + '：'); li.append(credit(p)); ul.append(li); });
+}
+</script>
+</body>
+</html>
